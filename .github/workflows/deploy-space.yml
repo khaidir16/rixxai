@@ -1,5 +1,8 @@
 name: Deploy ke Hugging Face Spaces
 
+# Dijalankan manual dari tab Actions. Hugging Face mewajibkan langganan PRO untuk
+# Docker Space, jadi workflow ini hanya berguna bagi akun yang berlangganan.
+# Sebelum menjalankan, isi secret HF_TOKEN dan COMPUTEHUB_API_KEY di repo.
 on:
   workflow_dispatch:
     inputs:
@@ -7,15 +10,6 @@ on:
         description: Jumlah proxy tepercaya di depan aplikasi
         required: false
         default: ""
-  push:
-    branches: [main]
-    paths:
-      - app/**
-      - static/**
-      - requirements.txt
-      - Dockerfile
-      - deploy/space/**
-      - .github/workflows/deploy-space.yml
 
 permissions:
   contents: read
