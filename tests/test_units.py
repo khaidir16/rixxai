@@ -13,7 +13,8 @@ from app.extract_worker import MAX_TEXT_CHARS
 from app.gate import ConcurrencyGate, QueueFullError
 from app.ratelimit import RateLimiter, client_address
 from app.reasoning import ReasoningSplitter
-from app.streaming import GuardedStream
+from app.streaming import GuardedStream, with_heartbeat
+from app.upstream import UpstreamError
 
 
 def joined(pieces: list[tuple[str, str]], kind: str) -> str:
@@ -354,6 +355,50 @@ class TestGuardedStream:
         )
 
         assert 2 <= len(sent) < 40
+
+
+class TestHeartbeat:
+    async def test_marks_silence_without_losing_or_reordering_items(self) -> None:
+        async def source():  # noqa: ANN202
+            yield "a"
+            await asyncio.sleep(0.12)
+            yield "b"
+            yield "c"
+
+        items = [item async for item in with_heartbeat(source(), 0.03)]
+
+        assert [item for item in items if item is not None] == ["a", "b", "c"]
+        assert items[0] == "a"
+        assert items[1:].count(None) >= 2
+
+    async def test_passes_on_the_error_after_the_items_before_it(self) -> None:
+        async def source():  # noqa: ANN202
+            yield "a"
+            raise UpstreamError("putus")
+
+        seen: list[str | None] = []
+        with pytest.raises(UpstreamError, match="putus"):
+            async for item in with_heartbeat(source(), 1.0):
+                seen.append(item)
+
+        assert seen == ["a"]
+
+    async def test_closing_early_closes_the_source(self) -> None:
+        closed = asyncio.Event()
+
+        async def source():  # noqa: ANN202
+            try:
+                yield "a"
+                await asyncio.sleep(60)
+            finally:
+                closed.set()
+
+        stream = with_heartbeat(source(), 0.02)
+        assert await anext(stream) == "a"
+        assert await anext(stream) is None
+        await stream.aclose()
+
+        assert closed.is_set()
 
 
 class TestSettings:

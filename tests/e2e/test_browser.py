@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 import pytest
 import uvicorn
-from playwright.sync_api import Browser, BrowserContext, Page, expect
+from playwright.sync_api import Browser, BrowserContext, Page, Route, expect
 
 from app.config import RateRule, Settings
 from app.main import create_app
@@ -272,6 +272,26 @@ def test_deleting_a_conversation_stops_its_answer_and_undo_restores_it_as_stoppe
     page.locator(".toast").get_by_role("button", name="Urungkan").click()
     page.locator(".history-open").click()
     expect(page.locator(".msg-ai")).to_have_attribute("data-state", "stopped")
+
+
+def test_recovers_when_the_first_connection_attempt_fails(desktop: tuple[Page, list[str]]) -> None:
+    page, problems = desktop
+    attempts: list[int] = []
+
+    def drop_first(route: Route) -> None:
+        attempts.append(1)
+        if len(attempts) == 1:
+            route.abort("connectionreset")
+        else:
+            route.continue_()
+
+    page.route("**/api/chat", drop_first)
+    send(page, QUESTION)
+
+    expect(page.locator(".msg-ai").last).to_have_attribute("data-state", "done", timeout=20_000)
+    assert len(attempts) == 2
+    # The browser itself logs the dropped attempt.
+    problems.clear()
 
 
 def test_theme_choice_persists(desktop: tuple[Page, list[str]]) -> None:

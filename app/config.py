@@ -35,6 +35,9 @@ class Settings:
     upstream_timeout_seconds: float = 300.0
     # A client that reads nothing for this long loses its stream.
     stream_send_timeout_seconds: float = 30.0
+    # Loading a model keeps the upstream silent for up to a minute. A comment line
+    # at this interval keeps browsers and mobile networks from dropping the stream.
+    heartbeat_seconds: float = 5.0
     stream_deadline_seconds: float = 360.0
     # Answers, queued or streaming, that one client may have open at once.
     max_tickets_per_client: int = 3

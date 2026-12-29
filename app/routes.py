@@ -37,7 +37,7 @@ from app.schemas import (
     ModelOut,
     PersonaOut,
 )
-from app.streaming import GuardedStream
+from app.streaming import GuardedStream, with_heartbeat
 from app.upstream import ChatEvent, ComputeHub, UpstreamError, encode_vector
 
 logger = logging.getLogger(__name__)
@@ -45,6 +45,8 @@ router = APIRouter(prefix="/api")
 
 _QUEUE_POLL_SECONDS = 2.0
 _EMBED_BATCH = 16
+# A comment in the event stream format, which clients ignore.
+_HEARTBEAT = b": tunggu\n\n"
 _QUEUE_FULL = "Antrean sedang penuh. Coba lagi beberapa saat lagi."
 _QUEUE_SLOW = "Antrean terlalu lama. Coba lagi beberapa saat lagi."
 _TOO_MANY_OPEN = "Tunggu jawaban sebelumnya selesai, lalu kirim lagi."
@@ -194,8 +196,12 @@ async def chat(
             splitter = ReasoningSplitter()
             usage: dict[str, int] = {}
             # Closing the upstream stream here ends the upstream request at once.
-            async with aclosing(hub.stream_chat(model.id, messages)) as stream:
+            answer = hub.stream_chat(model.id, messages)
+            async with aclosing(with_heartbeat(answer, settings.heartbeat_seconds)) as stream:
                 async for event in stream:
+                    if event is None:
+                        yield _HEARTBEAT
+                        continue
                     if event.kind == "usage":
                         usage = event.usage
                         continue

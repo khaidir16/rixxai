@@ -14,19 +14,25 @@ export class ApiError extends Error {
   }
 }
 
+const RETRY_DELAY_MS = 800;
 const OFFLINE = 'Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.';
 
 /**
  * @param {RequestInfo} input
  * @param {RequestInit} [init]
+ * @param {number} [retries] Further attempts after a failed connection.
  * @returns {Promise<Response>}
  */
-async function request(input, init) {
+async function request(input, init, retries = 1) {
   try {
     return await fetch(input, init);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError(OFFLINE);
+    if (retries <= 0) throw new ApiError(OFFLINE);
+    // Phones drop idle connections in the background, and the first request after that fails.
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    init?.signal?.throwIfAborted();
+    return request(input, init, retries - 1);
   }
 }
 
@@ -74,7 +80,7 @@ export async function embedTexts(texts, signal) {
 export async function uploadDocument(file) {
   const form = new FormData();
   form.append('file', file);
-  return unwrap(await request('/api/documents', { method: 'POST', body: form }));
+  return unwrap(await request('/api/documents', { method: 'POST', body: form }, 0));
 }
 
 /**
