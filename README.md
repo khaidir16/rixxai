@@ -70,6 +70,8 @@ Pembatas permintaan menghitung per alamat IP pengguna. Di balik reverse proxy, a
 
 Nilai yang terlalu kecil membuat semua pengguna berbagi satu batas, sehingga satu orang bisa menghabiskan jatah semua orang. Nilai yang terlalu besar membuat batas bisa dihindari dengan memalsukan header.
 
+Jika proxy berjalan di mesin yang sama dengan aplikasi, misalnya tunnel atau nginx yang tersambung lewat `127.0.0.1`, biarkan nilainya 0. Uvicorn sudah membaca header itu sendiri untuk sambungan dari alamat lokal.
+
 ## Konfigurasi
 
 | Variabel | Bawaan | Arti |
@@ -115,6 +117,8 @@ Kedua perintah dijalankan terpisah karena Playwright memakai event loop sendiri.
 ## Keterbatasan yang diketahui
 
 - Lensa pembias di tepi kaca hanya aktif di browser berbasis Chromium pada perangkat dengan mouse. Browser lain menampilkan kaca buram biasa.
+- Pada perangkat yang menggambar terlalu lambat, latar berhenti bergerak dan lensa dimatikan otomatis.
+- Uji browser hanya berjalan di Chromium. Safari dan Firefox belum diuji.
 - PDF hasil pindai tidak terbaca karena aplikasi tidak menjalankan OCR.
 - Dokumen yang menghasilkan lebih dari 240 potongan dipakai sebagian, dan aplikasi memberi tahu pengguna saat itu terjadi.
 - Riwayat tidak berpindah antarperangkat karena tersimpan di browser.
