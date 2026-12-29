@@ -7,25 +7,30 @@ import json
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-CONTENT_SECURITY_POLICY = "; ".join(
-    (
-        "default-src 'self'",
-        "script-src 'self'",
-        "style-src 'self'",
-        "img-src 'self' data: blob:",
-        "font-src 'self'",
-        "connect-src 'self'",
-        "frame-ancestors 'none'",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
+NO_FRAMING = "'none'"
+
+
+def content_security_policy(frame_ancestors: str = NO_FRAMING) -> str:
+    return "; ".join(
+        (
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data: blob:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            f"frame-ancestors {frame_ancestors}",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+        )
     )
-)
+
+
+CONTENT_SECURITY_POLICY = content_security_policy()
 
 _SECURITY_HEADERS = {
-    "content-security-policy": CONTENT_SECURITY_POLICY,
     "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY",
     "referrer-policy": "strict-origin-when-cross-origin",
     "permissions-policy": "camera=(), microphone=(), geolocation=()",
     "cross-origin-opener-policy": "same-origin",
@@ -38,8 +43,15 @@ _MULTIPART_OVERHEAD = 64 * 1024
 class SecurityHeadersMiddleware:
     """Add security and cache headers to every HTTP response."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, frame_ancestors: str = NO_FRAMING) -> None:
         self.app = app
+        self._headers = {
+            **_SECURITY_HEADERS,
+            "content-security-policy": content_security_policy(frame_ancestors),
+        }
+        # X-Frame-Options cannot name an allowed site, so it is sent only when framing is off.
+        if frame_ancestors == NO_FRAMING:
+            self._headers["x-frame-options"] = "DENY"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -51,7 +63,7 @@ class SecurityHeadersMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in _SECURITY_HEADERS.items():
+                for name, value in self._headers.items():
                     headers[name] = value
                 if secure:
                     headers["strict-transport-security"] = "max-age=31536000; includeSubDomains"

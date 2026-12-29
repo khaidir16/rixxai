@@ -376,6 +376,15 @@ class TestSettings:
         assert settings.trusted_proxy_hops == 1
         assert settings.chat_rate == RateRule(5, 60.0)
 
+    def test_reads_frame_ancestors_and_refuses_values_that_could_inject_a_directive(self) -> None:
+        allowed = Settings.from_env({"COMPUTEHUB_API_KEY": "k", "FRAME_ANCESTORS": "https://huggingface.co"})
+
+        assert allowed.frame_ancestors == "https://huggingface.co"
+        assert Settings.from_env({"COMPUTEHUB_API_KEY": "k"}).frame_ancestors == "'none'"
+        for hostile in ("https://a.test; script-src *", "http://a.test", "*"):
+            with pytest.raises(ConfigError, match="FRAME_ANCESTORS"):
+                Settings.from_env({"COMPUTEHUB_API_KEY": "k", "FRAME_ANCESTORS": hostile})
+
     @pytest.mark.parametrize("value", ["dua", "-1", "0"])
     def test_rejects_malformed_concurrency(self, value: str) -> None:
         with pytest.raises(ConfigError, match="MAX_CONCURRENCY"):

@@ -65,5 +65,5 @@ def create_app(
     # Middleware added later wraps middleware added earlier.
     app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(RequestGuardMiddleware, max_upload_bytes=settings.max_upload_bytes)
-    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, frame_ancestors=settings.frame_ancestors)
     return app

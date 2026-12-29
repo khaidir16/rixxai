@@ -10,7 +10,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app app
 COPY static static
 
-RUN useradd --system --uid 10001 rixx
+# Hugging Face Spaces runs containers as user 1000.
+RUN useradd --create-home --uid 1000 rixx
 USER rixx
 
 EXPOSE 8000

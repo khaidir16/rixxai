@@ -11,3 +11,5 @@ tests/artifacts/
 .run/
 render-api-key
 *.key
+hf-token
+*-token

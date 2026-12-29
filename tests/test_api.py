@@ -302,6 +302,16 @@ class TestHttpLayer:
 
         assert client.get("/api/health").headers["cache-control"] == "no-store"
 
+    def test_lets_one_named_site_frame_the_app_when_configured(
+        self, make_client: Callable[..., TestClient]
+    ) -> None:
+        client = make_client(frame_ancestors="https://huggingface.co")
+
+        headers = client.get("/").headers
+
+        assert "frame-ancestors https://huggingface.co;" in headers["content-security-policy"]
+        assert "x-frame-options" not in headers
+
     def test_rejects_oversized_json_body_by_declared_and_by_actual_size(self, client: TestClient) -> None:
         huge = b'{"texts": ["' + b"a" * 600_000 + b'"]}'
 

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 DEFAULT_BASE_URL = "https://computehub.lab.if.unismuh.ac.id"
+_FRAME_SOURCE = re.compile(r"^(?:'none'|'self'|https://(?:\*\.)?[A-Za-z0-9.-]+(?::\d+)?)$")
 
 
 class ConfigError(RuntimeError):
@@ -38,6 +40,8 @@ class Settings:
     max_tickets_per_client: int = 3
     max_answer_tokens: int = 4096
     max_waiting_extractions: int = 4
+    # Sites that may show the app in a frame, as a CSP frame-ancestors value.
+    frame_ancestors: str = "'none'"
     # Number of reverse proxies in front of the app that append to X-Forwarded-For.
     trusted_proxy_hops: int = 0
     chat_rate: RateRule = RateRule(20, 60.0)
@@ -65,7 +69,20 @@ class Settings:
             trusted_proxy_hops=_non_negative_int(source, "TRUSTED_PROXY_HOPS", 0),
             chat_rate=RateRule(_positive_int(source, "CHAT_RATE_PER_MINUTE", 20), 60.0),
             max_tickets_per_client=_positive_int(source, "MAX_TICKETS_PER_CLIENT", 3),
+            frame_ancestors=_frame_ancestors(source.get("FRAME_ANCESTORS", "")),
         )
+
+
+def _frame_ancestors(raw: str) -> str:
+    sources = raw.split()
+    if not sources:
+        return "'none'"
+    for source in sources:
+        if not _FRAME_SOURCE.match(source):
+            raise ConfigError(
+                f"FRAME_ANCESTORS berisi {source!r}. Isi dengan 'none', 'self', atau alamat https."
+            )
+    return " ".join(sources)
 
 
 def _non_negative_int(source: Mapping[str, str], name: str, default: int) -> int:
