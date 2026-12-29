@@ -368,6 +368,8 @@ class TestSettings:
                 "COMPUTEHUB_BASE_URL": "https://contoh.test/",
                 "TRUSTED_PROXY_HOPS": "1",
                 "CHAT_RATE_PER_MINUTE": "5",
+                "EMBED_RATE_PER_MINUTE": "90",
+                "DOCUMENT_RATE_PER_10_MINUTES": "30",
             }
         )
 
@@ -375,6 +377,8 @@ class TestSettings:
         assert settings.base_url == "https://contoh.test"
         assert settings.trusted_proxy_hops == 1
         assert settings.chat_rate == RateRule(5, 60.0)
+        assert settings.embed_rate == RateRule(90, 60.0)
+        assert settings.document_rate == RateRule(30, 600.0)
 
     def test_reads_frame_ancestors_and_refuses_values_that_could_inject_a_directive(self) -> None:
         allowed = Settings.from_env({"COMPUTEHUB_API_KEY": "k", "FRAME_ANCESTORS": "https://huggingface.co"})

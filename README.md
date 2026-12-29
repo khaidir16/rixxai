@@ -48,17 +48,37 @@ cp .env.example .env        # lalu isi COMPUTEHUB_API_KEY
 
 Buka `http://localhost:8000`.
 
-## Deploy ke Render
+## Deploy
 
-1. Buka <https://render.com/deploy?repo=https://github.com/khaidir16/rixxai>, masuk dengan akun Render, lalu tekan **Apply**. Render membaca `render.yaml` dan membuat layanan `rixxai`.
-2. Buka layanan itu di dasbor, pilih **Environment**, lalu tambahkan `COMPUTEHUB_API_KEY` berisi kunci dari ComputeHub. Deploy pertama gagal sebelum langkah ini karena kuncinya belum ada.
-3. Simpan. Render men-deploy ulang dan memberi alamat seperti `https://rixxai.onrender.com`.
+Aplikasi yang berjalan sekarang ada di <https://khaidir16.github.io/rixxai/>. Halaman itu meneruskan pengunjung ke server di devbox lab lewat tunnel.
 
-API Render menolak pembuatan layanan dari akun tanpa kartu pembayaran, termasuk untuk paket gratis, sehingga langkah pertama harus lewat dasbor. Variabel lingkungan dan deploy ulang bisa diatur lewat API.
+### Devbox dengan tunnel srv.us (dipakai sekarang)
 
-Paket gratis Render menidurkan layanan setelah 15 menit tanpa pengunjung. Kunjungan pertama sesudah itu menunggu sekitar satu menit sampai layanan menyala lagi.
+```bash
+bash scripts/serve-devbox.sh
+```
 
-Hosting lain yang menerima Docker, seperti Koyeb atau Fly.io, bisa memakai `Dockerfile` di repo ini. Atur variabel lingkungan yang sama.
+Skrip itu menyalakan server di `127.0.0.1:8790` dan membuka tunnel [srv.us](https://srv.us), lalu menyalakan ulang keduanya bila ada yang berhenti. srv.us gratis dan tanpa akun. Alamat publiknya diturunkan dari kunci SSH di `~/.config/rixxai/tunnel_ed25519`, jadi alamat itu tetap selama kunci yang sama dipakai, dan muncul di `.run/tunnel.log`.
+
+Yang perlu diketahui dari cara ini:
+
+- Aplikasi mati bila devbox dimatikan atau dinyalakan ulang. Jalankan lagi skripnya setelah itu.
+- srv.us tidak meneruskan alamat IP pengunjung, sehingga semua pengunjung terhitung sebagai satu klien. Skrip menaikkan batas menjadi 60 pesan per menit dan 12 jawaban terbuka untuk semua pengunjung sekaligus. Satu orang yang mengirim sangat banyak pesan bisa menghabiskan jatah bersama itu.
+- Lalu lintas melewati server srv.us, yang mengakhiri sambungan HTTPS. Kunci API tetap hanya ada di devbox.
+- Jika alamat tunnel berubah, perbarui tautan di cabang `gh-pages`.
+
+### Render
+
+`render.yaml` siap dipakai, tetapi Render menolak membuat layanan dari akun tanpa kartu pembayaran, baik lewat dasbor maupun API, termasuk untuk paket gratis. Setelah kartu terpasang:
+
+1. Buka <https://render.com/deploy?repo=https://github.com/khaidir16/rixxai> lalu tekan **Apply**.
+2. Buka layanan `rixxai`, pilih **Environment**, lalu tambahkan `COMPUTEHUB_API_KEY`.
+
+### Hugging Face Spaces
+
+Workflow `.github/workflows/deploy-space.yml` menerbitkan aplikasi ke Docker Space. Hugging Face mewajibkan langganan PRO untuk Docker Space, jadi workflow itu hanya dijalankan manual. Isi secret `HF_TOKEN` dan `COMPUTEHUB_API_KEY` di repo sebelum menjalankannya.
+
+Hosting lain yang menerima Docker bisa memakai `Dockerfile` di repo ini dengan variabel lingkungan yang sama.
 
 ### Alamat pengguna di balik proxy
 
@@ -84,6 +104,9 @@ Jika proxy berjalan di mesin yang sama dengan aplikasi, misalnya tunnel atau ngi
 | `MAX_CONCURRENCY` | `2` | Permintaan bersamaan ke gateway |
 | `MAX_QUEUE` | `24` | Panjang antrean sebelum permintaan baru ditolak |
 | `CHAT_RATE_PER_MINUTE` | `20` | Batas pesan per menit untuk satu alamat IP |
+| `EMBED_RATE_PER_MINUTE` | `40` | Batas pencarian dokumen per menit untuk satu alamat IP |
+| `DOCUMENT_RATE_PER_10_MINUTES` | `6` | Batas unggahan per sepuluh menit untuk satu alamat IP |
+| `FRAME_ANCESTORS` | kosong | Situs yang boleh menampilkan aplikasi di dalam bingkai |
 | `MAX_TICKETS_PER_CLIENT` | `3` | Jawaban yang boleh terbuka sekaligus untuk satu alamat IP |
 | `APP_NAME` | `RixxAI` | Nama aplikasi |
 

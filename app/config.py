@@ -68,6 +68,8 @@ class Settings:
             max_queue=_positive_int(source, "MAX_QUEUE", 24),
             trusted_proxy_hops=_non_negative_int(source, "TRUSTED_PROXY_HOPS", 0),
             chat_rate=RateRule(_positive_int(source, "CHAT_RATE_PER_MINUTE", 20), 60.0),
+            embed_rate=RateRule(_positive_int(source, "EMBED_RATE_PER_MINUTE", 40), 60.0),
+            document_rate=RateRule(_positive_int(source, "DOCUMENT_RATE_PER_10_MINUTES", 6), 600.0),
             max_tickets_per_client=_positive_int(source, "MAX_TICKETS_PER_CLIENT", 3),
             frame_ancestors=_frame_ancestors(source.get("FRAME_ANCESTORS", "")),
         )

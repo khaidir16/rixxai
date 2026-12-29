@@ -36,6 +36,7 @@ _SECURITY_HEADERS = {
     "cross-origin-opener-policy": "same-origin",
 }
 _LONG_CACHE_PREFIXES = ("/vendor/", "/fonts/")
+_SHORT_CACHE_PREFIXES = ("/js/", "/styles/", "/favicon.svg")
 _JSON_BODY_LIMIT = 512 * 1024
 _MULTIPART_OVERHEAD = 64 * 1024
 
@@ -79,7 +80,10 @@ def _cache_policy(path: str) -> str:
         return "no-store"
     if path.startswith(_LONG_CACHE_PREFIXES):
         return "public, max-age=604800"
-    # Unversioned app files are revalidated on each load through their ETag.
+    if path.startswith(_SHORT_CACHE_PREFIXES):
+        # App files carry no version in their name, so they are cached for minutes only.
+        return "public, max-age=600"
+    # The page itself is revalidated on each load through its ETag.
     return "no-cache"
 
 
