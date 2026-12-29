@@ -1,0 +1,138 @@
+"""ASGI middleware: response headers and request body limits."""
+
+from __future__ import annotations
+
+import json
+
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    )
+)
+
+_SECURITY_HEADERS = {
+    "content-security-policy": CONTENT_SECURITY_POLICY,
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+    "cross-origin-opener-policy": "same-origin",
+}
+_LONG_CACHE_PREFIXES = ("/vendor/", "/fonts/")
+_JSON_BODY_LIMIT = 512 * 1024
+_MULTIPART_OVERHEAD = 64 * 1024
+
+
+class SecurityHeadersMiddleware:
+    """Add security and cache headers to every HTTP response."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path: str = scope["path"]
+        secure = Headers(scope=scope).get("x-forwarded-proto", scope.get("scheme", "http")) == "https"
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in _SECURITY_HEADERS.items():
+                    headers[name] = value
+                if secure:
+                    headers["strict-transport-security"] = "max-age=31536000; includeSubDomains"
+                if "cache-control" not in headers:
+                    headers["cache-control"] = _cache_policy(path)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+def _cache_policy(path: str) -> str:
+    if path.startswith("/api/"):
+        return "no-store"
+    if path.startswith(_LONG_CACHE_PREFIXES):
+        return "public, max-age=604800"
+    # Unversioned app files are revalidated on each load through their ETag.
+    return "no-cache"
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+class BodyLimitMiddleware:
+    """Reject API request bodies above the size that each route accepts."""
+
+    def __init__(self, app: ASGIApp, max_upload_bytes: int) -> None:
+        self.app = app
+        self._upload_limit = max_upload_bytes + _MULTIPART_OVERHEAD
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+        limit = self._upload_limit if scope["path"] == "/api/documents" else _JSON_BODY_LIMIT
+        declared = Headers(scope=scope).get("content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
+            await _send_too_large(send)
+            return
+
+        received = 0
+        exceeded = False
+        rejected = False
+
+        async def limited_receive() -> Message:
+            nonlocal received, exceeded
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    exceeded = True
+                    raise _BodyTooLarge
+            return message
+
+        async def guarded_send(message: Message) -> None:
+            nonlocal rejected
+            if not exceeded:
+                await send(message)
+            elif not rejected:
+                # The framework turns the aborted read into its own error
+                # response, which this branch replaces.
+                rejected = True
+                await _send_too_large(send)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except _BodyTooLarge:
+            if not rejected:
+                await _send_too_large(send)
+
+
+async def _send_too_large(send: Send) -> None:
+    body = json.dumps({"success": False, "data": None, "error": "Ukuran kiriman melebihi batas."}).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
