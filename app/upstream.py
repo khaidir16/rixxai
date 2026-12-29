@@ -9,7 +9,7 @@ import logging
 import math
 import struct
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -79,12 +79,15 @@ class ComputeHub:
             raise UpstreamError("Server AI mengirim jumlah embedding yang tidak sesuai.")
         return [_normalize(vector) for vector in vectors]
 
-    async def stream_chat(self, model: str, messages: Sequence[dict[str, str]]) -> AsyncIterator[ChatEvent]:
+    async def stream_chat(
+        self, model: str, messages: Sequence[dict[str, str]]
+    ) -> AsyncGenerator[ChatEvent, None]:
         payload = {
             "model": model,
             "messages": list(messages),
             "stream": True,
             "stream_options": {"include_usage": True},
+            "max_tokens": self._settings.max_answer_tokens,
         }
         for attempt in range(_BUSY_RETRIES):
             try:
@@ -143,8 +146,8 @@ def _normalize(vector: Any) -> list[float]:
 
 
 def _error_for(status: int, body: bytes) -> UpstreamError:
-    # The body may quote request details, so it goes to the log and not to the user.
-    logger.warning("Server AI membalas %s: %s", status, body[:300].decode("utf-8", "replace"))
+    # The body may quote what a user wrote, so the log records its size only.
+    logger.warning("Server AI membalas %s (%d bita)", status, len(body))
     if status in (401, 403):
         return UpstreamError("Server AI menolak akses untuk model ini.", 502)
     if status == 404:

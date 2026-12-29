@@ -94,7 +94,9 @@ export function openListbox({ anchor, title, options, selectedId, onSelect }) {
       event.preventDefault();
       buttons[buttons.length - 1].focus();
     } else if (event.key === 'Tab') {
+      // Focus returns to the control first, so the browser then moves on from there.
       close();
+      anchor.focus();
     }
   };
 

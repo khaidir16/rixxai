@@ -10,7 +10,7 @@ Kind = Literal["reasoning", "content"]
 _OPEN_TAGS = ("<think>", "<unused94>")
 _CLOSE_TAGS = ("</think>", "<unused95>")
 # MedGemma 1.5 writes the word "thought" right after its opening marker.
-_LABEL = re.compile(r"^\s*(?:thought|thinking)\b[ \t]*\n?", re.IGNORECASE)
+_LABEL = re.compile(r"^\s*(?:thought|thinking)[ \t]*(?:\n|\Z)", re.IGNORECASE)
 _LABEL_PROBE_CHARS = 16
 
 

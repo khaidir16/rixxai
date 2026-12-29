@@ -44,6 +44,8 @@ export function initMessages({ onRegenerate }) {
   let renderQueued = false;
   let lastRender = 0;
   let renderedContent = '';
+  let renderCost = 0;
+  let highlighterRequested = false;
   let clock = 0;
 
   const scrollToBottom = (smooth = false) => {
@@ -58,8 +60,10 @@ export function initMessages({ onRegenerate }) {
 
   /** @param {string} content */
   const wantHighlighter = (content) => {
-    if (highlighterReady() || !content.includes('```')) return;
+    if (highlighterReady() || highlighterRequested || !content.includes('```')) return;
+    highlighterRequested = true;
     void loadHighlighter().then(() => {
+      highlighterRequested = false;
       if (!highlighterReady() || !shown) return;
       for (const message of shown.messages) {
         const item = parts.get(message.id);
@@ -255,17 +259,21 @@ export function initMessages({ onRegenerate }) {
 
   const renderLive = () => {
     renderQueued = false;
-    lastRender = performance.now();
+    const began = performance.now();
+    lastRender = began;
     const item = live ? parts.get(live.messageId) : undefined;
     if (!live || !item) return;
     paintLive(item, live);
     if (stick) scrollToBottom();
+    renderCost = performance.now() - began;
   };
 
   function scheduleRender() {
     if (renderQueued || !live) return;
     renderQueued = true;
-    const wait = Math.max(0, RENDER_MS - (performance.now() - lastRender));
+    // A long answer takes longer to draw, so it is drawn less often and the page stays responsive.
+    const interval = Math.max(RENDER_MS, renderCost * 3);
+    const wait = Math.max(0, interval - (performance.now() - lastRender));
     setTimeout(() => requestAnimationFrame(renderLive), wait);
   }
 

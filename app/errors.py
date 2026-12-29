@@ -50,7 +50,9 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def handle_unexpected(_: Request, error: Exception) -> JSONResponse:
         logger.exception("Galat tak terduga: %s", type(error).__name__)
-        return _envelope(500, "Terjadi galat di server. Coba lagi nanti.")
+        # This response is sent from outside the header middleware.
+        headers = {"cache-control": "no-store", "x-content-type-options": "nosniff"}
+        return _envelope(500, "Terjadi galat di server. Coba lagi nanti.", headers)
 
 
 def _validation_message(error: RequestValidationError) -> str:

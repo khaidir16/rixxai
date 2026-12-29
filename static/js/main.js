@@ -50,6 +50,13 @@ function showFatal(message) {
 function start() {
   /** @param {string} text */
   const sendText = (text) => {
+    if (chat.isBusy()) {
+      toast('Tunggu jawaban sebelumnya selesai, atau hentikan dulu.');
+      return;
+    }
+    if (documents.hasPending()) {
+      toast('Dokumen masih dibaca, jadi pertanyaan ini dijawab tanpa dokumen itu.');
+    }
     const result = chat.send(text);
     if (!result) return;
     welcome.hide();
@@ -74,6 +81,10 @@ function start() {
     onNewChat: () => {
       store.selectConversation(null);
       composer.focus();
+    },
+    // An answer that streams into a deleted conversation would only hold a slot.
+    onBeforeDelete: (conversationId) => {
+      if (chat.currentRun()?.conversationId === conversationId) chat.stop();
     },
   });
 

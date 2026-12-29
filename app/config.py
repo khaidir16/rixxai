@@ -31,6 +31,13 @@ class Settings:
     max_queue: int = 24
     queue_timeout_seconds: float = 180.0
     upstream_timeout_seconds: float = 300.0
+    # A client that reads nothing for this long loses its stream.
+    stream_send_timeout_seconds: float = 30.0
+    stream_deadline_seconds: float = 360.0
+    # Answers, queued or streaming, that one client may have open at once.
+    max_tickets_per_client: int = 3
+    max_answer_tokens: int = 4096
+    max_waiting_extractions: int = 4
     # Number of reverse proxies in front of the app that append to X-Forwarded-For.
     trusted_proxy_hops: int = 0
     chat_rate: RateRule = RateRule(20, 60.0)
@@ -57,6 +64,7 @@ class Settings:
             max_queue=_positive_int(source, "MAX_QUEUE", 24),
             trusted_proxy_hops=_non_negative_int(source, "TRUSTED_PROXY_HOPS", 0),
             chat_rate=RateRule(_positive_int(source, "CHAT_RATE_PER_MINUTE", 20), 60.0),
+            max_tickets_per_client=_positive_int(source, "MAX_TICKETS_PER_CLIENT", 3),
         )
 
 

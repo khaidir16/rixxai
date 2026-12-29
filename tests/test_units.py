@@ -6,11 +6,14 @@ import io
 import pytest
 from starlette.requests import Request
 
+from app import documents
 from app.config import ConfigError, RateRule, Settings
-from app.documents import CHUNK_CHARS, DocumentError, chunk_text, extract_text
+from app.documents import CHUNK_CHARS, DocumentError, chunk_text, extract_text, extract_text_isolated
+from app.extract_worker import MAX_TEXT_CHARS
 from app.gate import ConcurrencyGate, QueueFullError
 from app.ratelimit import RateLimiter, client_address
 from app.reasoning import ReasoningSplitter
+from app.streaming import GuardedStream
 
 
 def joined(pieces: list[tuple[str, str]], kind: str) -> str:
@@ -82,6 +85,34 @@ class TestRateLimiter:
         now[0] = 10.5
         assert limiter.check("chat", "a", rule) == 0
 
+    def test_counts_ipv6_addresses_of_one_subscriber_as_one_client(self) -> None:
+        limiter = RateLimiter(clock=lambda: 0.0)
+        rule = RateRule(limit=1, window_seconds=60.0)
+
+        assert limiter.check("chat", "2001:db8:1:2::aaaa", rule) == 0
+        assert limiter.check("chat", "2001:db8:1:2:ffff::1", rule) > 0
+        assert limiter.check("chat", "2001:db8:1:3::aaaa", rule) == 0
+
+    def test_keeps_ipv4_clients_apart_when_written_in_ipv6_form(self) -> None:
+        limiter = RateLimiter(clock=lambda: 0.0)
+        rule = RateRule(limit=1, window_seconds=60.0)
+
+        assert limiter.check("chat", "::ffff:203.0.113.7", rule) == 0
+        assert limiter.check("chat", "::ffff:198.51.100.9", rule) == 0
+        assert limiter.check("chat", "203.0.113.7", rule) > 0
+
+    def test_forgets_idle_clients_once_the_table_grows(self) -> None:
+        now = [0.0]
+        limiter = RateLimiter(clock=lambda: now[0])
+        rule = RateRule(limit=5, window_seconds=60.0)
+        for index in range(5_001):
+            limiter.check("chat", f"10.{index >> 16}.{(index >> 8) & 255}.{index & 255}", rule)
+
+        now[0] = 2_000.0
+        limiter.check("chat", "192.0.2.1", rule)
+
+        assert limiter.tracked == 1
+
 
 def _request(peer: str, forwarded: str | None) -> Request:
     headers = [(b"x-forwarded-for", forwarded.encode())] if forwarded else []
@@ -128,6 +159,13 @@ class TestReasoningSplitter:
 
         assert joined(pieces, "reasoning") == "1. Definisikan istilah."
         assert joined(pieces, "content") == "Hipertensi adalah"
+
+    def test_keeps_reasoning_that_merely_starts_with_the_word_thinking(self) -> None:
+        splitter = ReasoningSplitter()
+
+        pieces = splitter.feed("<think>Thinking Process:\n1. Baca soal.</think>Jawaban") + splitter.flush()
+
+        assert joined(pieces, "reasoning") == "Thinking Process:\n1. Baca soal."
 
     def test_flush_releases_held_text_that_only_resembled_a_tag(self) -> None:
         splitter = ReasoningSplitter()
@@ -199,6 +237,123 @@ class TestDocuments:
     ) -> None:
         with pytest.raises(DocumentError, match=fragment):
             extract_text(name, payload)
+
+
+class TestIsolatedExtraction:
+    def test_reads_file_in_child_process_and_cuts_overlong_text(self) -> None:
+        payload = ("kata " * (MAX_TEXT_CHARS // 5 + 50)).encode()
+
+        text, cut = extract_text_isolated("panjang.txt", payload)
+
+        assert len(text) == MAX_TEXT_CHARS
+        assert cut is True
+
+    def test_reports_parser_errors_from_the_child(self) -> None:
+        with pytest.raises(DocumentError, match="PDF rusak"):
+            extract_text_isolated("rusak.pdf", b"bukan pdf")
+
+    def test_child_gets_no_secrets_and_is_killed_after_timeout(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import subprocess
+
+        seen: dict = {}
+
+        def fake_run(command: list[str], **options: object) -> None:
+            seen.update(options, command=command)
+            raise subprocess.TimeoutExpired(command, 30.0)
+
+        monkeypatch.setenv("COMPUTEHUB_API_KEY", "rahasia")
+        monkeypatch.setattr(documents.subprocess, "run", fake_run)
+
+        with pytest.raises(DocumentError, match="terlalu lama dibaca"):
+            extract_text_isolated("lambat.pdf", b"%PDF-1.4")
+
+        assert set(seen["env"]) == {"PATH", "PYTHONPATH"}
+        assert seen["command"][-1] == ".pdf"
+        assert seen["timeout"] == documents.EXTRACT_TIMEOUT_SECONDS
+
+    def test_rejects_unsupported_extension_without_starting_a_child(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            documents.subprocess, "run", lambda *args, **options: pytest.fail("child started")
+        )
+
+        with pytest.raises(DocumentError, match="tidak didukung"):
+            extract_text_isolated("skrip.sh; rm -rf", b"x")
+
+    def test_refuses_docx_with_markup_that_expands_far_beyond_its_size(self) -> None:
+        import zipfile
+
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("word/document.xml", b"<w:p/>" * 3_000_000)
+
+        assert len(buffer.getvalue()) < 100_000
+        with pytest.raises(DocumentError, match="terlalu besar setelah dibuka"):
+            extract_text_isolated("bom.docx", buffer.getvalue())
+
+    def test_child_that_exceeds_its_memory_limit_fails_with_a_clear_message(self) -> None:
+        stream = b"BT /F1 12 Tf " + b"(a) Tj " * 6_000_000 + b"ET"
+        pdf = minimal_pdf("x").replace(b"BT /F1 24 Tf 72 720 Td (x) Tj ET", stream)
+
+        with pytest.raises(DocumentError, match="terlalu rumit"):
+            extract_text_isolated("berat.pdf", pdf)
+
+
+class TestGuardedStream:
+    async def test_drops_client_that_stops_reading_and_closes_the_generator(self) -> None:
+        closed = asyncio.Event()
+
+        async def events():  # noqa: ANN202
+            try:
+                for index in range(1_000):
+                    yield f"data: {index}\n\n".encode()
+            finally:
+                closed.set()
+
+        bodies: list[bytes] = []
+
+        async def send(message: dict) -> None:
+            if message["type"] != "http.response.body":
+                return
+            bodies.append(message["body"])
+            if len(bodies) == 2:
+                await asyncio.Event().wait()
+
+        async def receive() -> dict:
+            await asyncio.Event().wait()
+            return {}
+
+        response = GuardedStream(events(), send_timeout_seconds=0.05, deadline_seconds=60.0)
+        scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
+
+        await asyncio.wait_for(response(scope, receive, send), timeout=2.0)
+
+        assert bodies == [b"data: 0\n\n", b"data: 1\n\n"]
+        assert closed.is_set()
+
+    async def test_ends_stream_that_outlives_its_deadline(self) -> None:
+        async def events():  # noqa: ANN202
+            while True:
+                yield b"data: x\n\n"
+                await asyncio.sleep(0.02)
+
+        sent: list[dict] = []
+
+        async def send(message: dict) -> None:
+            sent.append(message)
+
+        async def receive() -> dict:
+            await asyncio.Event().wait()
+            return {}
+
+        response = GuardedStream(events(), send_timeout_seconds=1.0, deadline_seconds=0.1)
+
+        await asyncio.wait_for(
+            response({"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send), 2.0
+        )
+
+        assert 2 <= len(sent) < 40
 
 
 class TestSettings:

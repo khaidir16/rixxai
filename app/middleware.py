@@ -75,8 +75,8 @@ class _BodyTooLarge(Exception):
     pass
 
 
-class BodyLimitMiddleware:
-    """Reject API request bodies above the size that each route accepts."""
+class RequestGuardMiddleware:
+    """Reject cross-site API posts and request bodies above the size that each route accepts."""
 
     def __init__(self, app: ASGIApp, max_upload_bytes: int) -> None:
         self.app = app
@@ -86,8 +86,14 @@ class BodyLimitMiddleware:
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             await self.app(scope, receive, send)
             return
+        headers = Headers(scope=scope)
+        # Browsers label each request with its origin relation. Another site must not
+        # be able to spend a visitor's quota by posting a form to this API.
+        if headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+            await _send_error(send, 403, "Permintaan dari situs lain ditolak.")
+            return
         limit = self._upload_limit if scope["path"] == "/api/documents" else _JSON_BODY_LIMIT
-        declared = Headers(scope=scope).get("content-length")
+        declared = headers.get("content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
             await _send_too_large(send)
             return
@@ -124,11 +130,15 @@ class BodyLimitMiddleware:
 
 
 async def _send_too_large(send: Send) -> None:
-    body = json.dumps({"success": False, "data": None, "error": "Ukuran kiriman melebihi batas."}).encode()
+    await _send_error(send, 413, "Ukuran kiriman melebihi batas.")
+
+
+async def _send_error(send: Send, status: int, message: str) -> None:
+    body = json.dumps({"success": False, "data": None, "error": message}).encode()
     await send(
         {
             "type": "http.response.start",
-            "status": 413,
+            "status": status,
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(body)).encode()),

@@ -1,0 +1,18 @@
+# Blueprint untuk Render: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: rixxai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      # Diisi di dasbor Render, tidak disimpan di repo.
+      - key: COMPUTEHUB_API_KEY
+        sync: false
+      # Lihat README bagian "Alamat pengguna di balik proxy" untuk cara memeriksa nilainya.
+      - key: TRUSTED_PROXY_HOPS
+        value: "2"

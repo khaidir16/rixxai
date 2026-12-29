@@ -72,7 +72,8 @@ class SlowStream(httpx.AsyncByteStream):
         if self._model == "qwen3.6:latest":
             for word in ["Pengguna", "meminta", "ringkasan,", "jadi", "saya", "susun", "tiga", "butir."]:
                 yield _chunk({"content": "", "reasoning": word + " "})
-                await asyncio.sleep(self._delay)
+                # Reasoning lasts long enough for a test to see the status line.
+                await asyncio.sleep(self._delay * 5)
         for index in range(0, len(self._answer), 6):
             yield _chunk({"content": self._answer[index : index + 6]})
             await asyncio.sleep(self._delay)

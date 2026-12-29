@@ -16,6 +16,24 @@ function settle(request) {
   });
 }
 
+/**
+ * Run one write and wait for its transaction to commit. A full disk is
+ * reported at commit time, after the request itself has succeeded.
+ * @param {IDBDatabase} database
+ * @param {string} store
+ * @param {(objectStore: IDBObjectStore) => void} write
+ * @returns {Promise<void>}
+ */
+function commit(database, store, write) {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(store, 'readwrite');
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error('Transaksi dibatalkan'));
+    transaction.onerror = () => reject(transaction.error);
+    write(transaction.objectStore(store));
+  });
+}
+
 /** @returns {Promise<IDBDatabase>} */
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -72,11 +90,7 @@ export async function openStorage() {
   return {
     persistent: true,
     getAll: (store) => settle(database.transaction(store).objectStore(store).getAll()),
-    put: async (store, value) => {
-      await settle(database.transaction(store, 'readwrite').objectStore(store).put(value));
-    },
-    remove: async (store, id) => {
-      await settle(database.transaction(store, 'readwrite').objectStore(store).delete(id));
-    },
+    put: (store, value) => commit(database, store, (objectStore) => objectStore.put(value)),
+    remove: (store, id) => commit(database, store, (objectStore) => objectStore.delete(id)),
   };
 }

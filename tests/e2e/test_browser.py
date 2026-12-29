@@ -183,6 +183,14 @@ def test_uploaded_document_is_searched_and_cited(desktop: tuple[Page, list[str]]
     sheet.get_by_role("switch").click()
     expect(page.locator("#doc-chips .chip")).to_have_count(0)
 
+    sheet.get_by_role("switch").focus()
+    page.keyboard.press("Space")
+    expect(sheet).to_be_visible()
+    expect(sheet.get_by_role("switch")).to_have_attribute("aria-checked", "true")
+    expect(sheet.get_by_role("switch")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#open-docs")).to_be_focused()
+
 
 def test_rejects_unsupported_upload_with_a_message(desktop: tuple[Page, list[str]], tmp_path: Path) -> None:
     page, _ = desktop
@@ -248,6 +256,23 @@ def test_history_can_be_renamed_deleted_and_restored(desktop: tuple[Page, list[s
 
     page.locator(".toast").get_by_role("button", name="Urungkan").click()
     expect(page.locator(".history-open")).to_have_text("Catatan basis data")
+
+
+def test_deleting_a_conversation_stops_its_answer_and_undo_restores_it_as_stopped(
+    desktop: tuple[Page, list[str]],
+) -> None:
+    page, _ = desktop
+    send(page, QUESTION)
+    expect(page.locator(".msg-ai")).to_have_attribute("data-state", "streaming", timeout=10_000)
+
+    item = page.locator(".history-item")
+    item.hover()
+    item.get_by_role("button", name=re.compile("Hapus")).click()
+
+    expect(page.locator("#send")).to_have_attribute("aria-label", "Kirim pesan")
+    page.locator(".toast").get_by_role("button", name="Urungkan").click()
+    page.locator(".history-open").click()
+    expect(page.locator(".msg-ai")).to_have_attribute("data-state", "stopped")
 
 
 def test_theme_choice_persists(desktop: tuple[Page, list[str]]) -> None:

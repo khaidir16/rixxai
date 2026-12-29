@@ -238,14 +238,22 @@ export function setDocumentAttached(documentId, attached) {
 }
 
 /**
+ * Store a document and attach it to the conversation that was open when its
+ * upload began. `conversationId` is null when that was a new, unsaved chat.
  * @param {Omit<StoredDocument, 'id' | 'createdAt'>} input
+ * @param {string | null} conversationId
  * @returns {Promise<StoredDocument>}
  */
-export async function addDocument(input) {
+export async function addDocument(input, conversationId) {
   const document = { ...input, id: newId(), createdAt: Date.now() };
   await state.storage?.put('documents', document);
   state.documents = [document, ...state.documents];
-  setDocumentAttached(document.id, true);
+  const target = conversationId === null ? null : conversationById(conversationId);
+  if (target && target.id !== state.activeId) {
+    replaceConversation({ ...target, docIds: [...target.docIds, document.id] });
+  } else if (target || conversationId === null) {
+    setDocumentAttached(document.id, true);
+  }
   emit('documents');
   return document;
 }
@@ -384,7 +392,8 @@ export async function deleteConversation(conversationId) {
 /** @param {Conversation} conversation */
 export function restoreConversation(conversation) {
   if (conversationById(conversation.id)) return;
-  state.conversations = [conversation, ...state.conversations];
-  void persist(conversation);
+  const repaired = repairConversation(conversation);
+  state.conversations = [repaired, ...state.conversations];
+  void persist(repaired);
   emit('conversations', { added: conversation.id });
 }

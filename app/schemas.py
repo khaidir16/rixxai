@@ -126,3 +126,5 @@ class HealthOut(BaseModel):
     status: str
     active: int
     waiting: int
+    # The caller's address as the rate limiter sees it, to verify TRUSTED_PROXY_HOPS.
+    client: str

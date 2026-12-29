@@ -5,9 +5,11 @@ import { periodLabel } from '../format.js';
 import * as store from '../store.js';
 import { toast } from './toast.js';
 
-/** @param {{ onNewChat: () => void }} hooks */
-export function initSidebar({ onNewChat }) {
+/** @param {{ onNewChat: () => void, onBeforeDelete: (conversationId: string) => void }} hooks */
+export function initSidebar({ onNewChat, onBeforeDelete }) {
   const app = byId('app');
+  const stage = byId('stage');
+  const closeButton = byId('sidebar-close');
   const sidebar = byId('sidebar');
   const list = byId('history');
   const search = /** @type {HTMLInputElement} */ (byId('history-search'));
@@ -18,12 +20,20 @@ export function initSidebar({ onNewChat }) {
   /** @type {string | null} */
   let freshId = null;
 
-  /** @param {boolean} open */
-  const setOpen = (open) => {
+  /**
+   * @param {boolean} open
+   * @param {{ moveFocus?: boolean }} [options] Move focus to the control that undoes the change.
+   */
+  const setOpen = (open, { moveFocus = false } = {}) => {
+    const focusInside = sidebar.contains(document.activeElement);
     app.dataset.sidebar = open ? 'open' : 'closed';
     openButton.setAttribute('aria-expanded', String(open));
     sidebar.inert = !open;
+    // On a phone the open drawer covers the stage, so the stage leaves the tab order.
+    stage.inert = open && isNarrow();
     if (!isNarrow()) store.writePrefs({ sidebar: open });
+    if (open && moveFocus) closeButton.focus();
+    else if (!open && (moveFocus || focusInside)) openButton.focus();
   };
 
   const placeIndicator = () => {
@@ -34,6 +44,7 @@ export function initSidebar({ onNewChat }) {
 
   /** @param {store.Conversation} conversation */
   const remove = async (conversation) => {
+    onBeforeDelete(conversation.id);
     const removed = await store.deleteConversation(conversation.id);
     if (!removed) return;
     toast('Percakapan dihapus.', {
@@ -164,11 +175,8 @@ export function initSidebar({ onNewChat }) {
     placeIndicator();
   }
 
-  byId('sidebar-open').addEventListener('click', () => setOpen(true));
-  byId('sidebar-close').addEventListener('click', () => {
-    setOpen(false);
-    openButton.focus();
-  });
+  openButton.addEventListener('click', () => setOpen(true, { moveFocus: true }));
+  closeButton.addEventListener('click', () => setOpen(false, { moveFocus: true }));
   byId('scrim').addEventListener('click', () => setOpen(false));
   for (const id of ['new-chat', 'new-chat-top']) {
     byId(id).addEventListener('click', () => {
@@ -178,7 +186,9 @@ export function initSidebar({ onNewChat }) {
   }
   search.addEventListener('input', render);
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && isNarrow() && app.dataset.sidebar === 'open') setOpen(false);
+    // An open dialog handles its own Escape.
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (isNarrow() && app.dataset.sidebar === 'open') setOpen(false, { moveFocus: true });
   });
   matchMedia('(max-width: 860px)').addEventListener('change', (event) => {
     setOpen(event.matches ? false : store.prefs().sidebar !== false);

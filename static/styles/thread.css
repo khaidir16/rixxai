@@ -154,13 +154,13 @@
   text-wrap: pretty;
 }
 
-.persona-tile[aria-checked="true"] {
+.persona-tile[aria-pressed="true"] {
   background:
     linear-gradient(150deg, color-mix(in oklch, var(--sun) 26%, transparent), color-mix(in oklch, var(--coral) 12%, transparent) 60%, transparent),
     var(--glass-fill);
 }
 
-.persona-tile[aria-checked="true"] .tile-icon {
+.persona-tile[aria-pressed="true"] .tile-icon {
   background: linear-gradient(160deg, var(--sun), var(--coral));
   color: var(--on-accent);
   transform: scale(1.06) rotate(-4deg);

@@ -62,12 +62,17 @@ export function initDocuments() {
 
   const renderSheet = () => {
     if (!sheetList) return;
+    const focused = /** @type {HTMLElement | null} */ (
+      sheetList.contains(document.activeElement) ? document.activeElement : null
+    );
+    const focusKey = focused?.dataset.focusKey;
     const attached = new Set(store.selection().docIds);
     const all = store.documents();
     if (all.length === 0) {
       sheetList.replaceChildren(
         h('p', { class: 'sheet-empty' }, 'Belum ada dokumen. Unggah berkas, lalu tanyakan isinya di percakapan.'),
       );
+      if (focusKey) /** @type {HTMLElement | null} */ (sheet?.querySelector('.upload-zone'))?.focus();
       return;
     }
     sheetList.replaceChildren(
@@ -90,6 +95,7 @@ export function initDocuments() {
             class: 'switch',
             type: 'button',
             role: 'switch',
+            'data-focus-key': `switch:${document.id}`,
             'aria-checked': String(attached.has(document.id)),
             'aria-label': `Pakai ${document.name} di percakapan ini`,
             onclick: () => store.setDocumentAttached(document.id, !attached.has(document.id)),
@@ -99,6 +105,7 @@ export function initDocuments() {
             {
               class: 'icon-btn',
               type: 'button',
+              'data-focus-key': `delete:${document.id}`,
               'aria-label': `Hapus ${document.name}`,
               onclick: () => void store.removeDocument(document.id),
             },
@@ -107,6 +114,10 @@ export function initDocuments() {
         ),
       ),
     );
+    if (focusKey) {
+      const same = sheetList.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
+      /** @type {HTMLElement | null} */ (same ?? sheet?.querySelector('.upload-zone'))?.focus();
+    }
   };
 
   const buildSheet = () => {
@@ -146,6 +157,8 @@ export function initDocuments() {
     );
     // A click on the dimmed area outside the panel closes the sheet.
     dialog.addEventListener('click', (event) => {
+      // Clicks from the keyboard report position 0,0, so only clicks on the dialog itself count.
+      if (event.target !== dialog) return;
       const box = dialog.getBoundingClientRect();
       const inside =
         event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
@@ -173,18 +186,22 @@ export function initDocuments() {
       return;
     }
     const ticket = { id: newId(), name: file.name };
+    const conversationId = store.activeConversation()?.id ?? null;
     pending = [...pending, ticket];
     renderChips();
     try {
       const result = await uploadDocument(file);
-      await store.addDocument({
-        name: result.name,
-        size: file.size,
-        dim: result.dim,
-        chunks: result.chunks,
-        vectors: packVectors(result.vectors, result.dim),
-        truncated: result.truncated,
-      });
+      await store.addDocument(
+        {
+          name: result.name,
+          size: file.size,
+          dim: result.dim,
+          chunks: result.chunks,
+          vectors: packVectors(result.vectors, result.dim),
+          truncated: result.truncated,
+        },
+        conversationId,
+      );
       toast(
         result.truncated
           ? `${result.name} terlalu panjang, jadi hanya ${result.chunks.length} bagian pertama yang dipakai.`
@@ -239,5 +256,5 @@ export function initDocuments() {
   });
   renderChips();
 
-  return { upload };
+  return { upload, hasPending: () => pending.length > 0 };
 }

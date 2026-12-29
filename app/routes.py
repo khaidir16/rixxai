@@ -4,21 +4,21 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections import Counter
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import aclosing, asynccontextmanager
 from typing import Annotated, Any
 
 import anyio
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import StreamingResponse
 
 from app import catalog
 from app.config import RateRule, Settings
-from app.documents import UPLOAD_EXTENSIONS, DocumentError, chunk_text, extension_of, extract_text
+from app.documents import UPLOAD_EXTENSIONS, DocumentError, chunk_text, extension_of, extract_text_isolated
 from app.errors import ApiError
 from app.gate import ConcurrencyGate, QueueFullError
 from app.prompting import compose_messages
-from app.ratelimit import RateLimiter, client_address
+from app.ratelimit import RateLimiter, client_address, client_key
 from app.reasoning import ReasoningSplitter
 from app.schemas import (
     MAX_CONTEXT_CHARS,
@@ -37,6 +37,7 @@ from app.schemas import (
     ModelOut,
     PersonaOut,
 )
+from app.streaming import GuardedStream
 from app.upstream import ChatEvent, ComputeHub, UpstreamError, encode_vector
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ _QUEUE_POLL_SECONDS = 2.0
 _EMBED_BATCH = 16
 _QUEUE_FULL = "Antrean sedang penuh. Coba lagi beberapa saat lagi."
 _QUEUE_SLOW = "Antrean terlalu lama. Coba lagi beberapa saat lagi."
+_TOO_MANY_OPEN = "Tunggu jawaban sebelumnya selesai, lalu kirim lagi."
 
 
 def get_settings(request: Request) -> Settings:
@@ -70,7 +72,8 @@ GateDep = Annotated[ConcurrencyGate, Depends(get_gate)]
 
 
 def rate_limited(bucket: str, pick_rule: Callable[[Settings], RateRule]) -> Callable[..., None]:
-    def dependency(
+    # An async dependency runs on the event loop, where the limiter needs no lock.
+    async def dependency(
         request: Request,
         settings: SettingsDep,
         limiter: Annotated[RateLimiter, Depends(get_limiter)],
@@ -103,8 +106,10 @@ async def upstream_slot(gate: ConcurrencyGate, max_wait_seconds: float) -> Async
 
 
 @router.get("/health", response_model=Envelope[HealthOut])
-async def health(gate: GateDep) -> Envelope[HealthOut]:
-    return Envelope(success=True, data=HealthOut(status="ok", active=gate.active, waiting=gate.waiting))
+async def health(request: Request, settings: SettingsDep, gate: GateDep) -> Envelope[HealthOut]:
+    client = client_address(request, settings.trusted_proxy_hops)
+    data = HealthOut(status="ok", active=gate.active, waiting=gate.waiting, client=client)
+    return Envelope(success=True, data=data)
 
 
 @router.get("/config", response_model=Envelope[ConfigOut])
@@ -134,7 +139,9 @@ async def config(settings: SettingsDep, hub: HubDep) -> Envelope[ConfigOut]:
 
 
 @router.post("/chat", dependencies=[Depends(rate_limited("chat", lambda s: s.chat_rate))])
-async def chat(body: ChatRequest, settings: SettingsDep, hub: HubDep, gate: GateDep) -> StreamingResponse:
+async def chat(
+    request: Request, body: ChatRequest, settings: SettingsDep, hub: HubDep, gate: GateDep
+) -> GuardedStream:
     model = catalog.find_model(body.model)
     if model is None:
         raise ApiError(422, "Model tidak tersedia di aplikasi ini.")
@@ -142,15 +149,22 @@ async def chat(body: ChatRequest, settings: SettingsDep, hub: HubDep, gate: Gate
     if persona is None:
         raise ApiError(422, "Persona tidak dikenali.")
     messages = compose_messages(persona, model, body.messages, body.context)
+    client = client_key(client_address(request, settings.trusted_proxy_hops))
+    open_tickets: Counter[str] = request.app.state.open_tickets
 
-    async def events() -> AsyncIterator[bytes]:
-        # The slot is taken inside the generator so that a response that never
-        # starts streaming cannot hold a slot.
+    async def events() -> AsyncGenerator[bytes, None]:
+        # Tickets are counted and taken inside the generator, so that a response
+        # that never starts streaming holds nothing. The cap per client keeps one
+        # visitor from filling both slots and the whole waiting line.
+        if open_tickets[client] >= settings.max_tickets_per_client:
+            yield _sse("error", {"message": _TOO_MANY_OPEN})
+            return
         try:
             ticket = gate.enter()
         except QueueFullError:
             yield _sse("error", {"message": _QUEUE_FULL})
             return
+        open_tickets[client] += 1
         try:
             waited = 0.0
             while not ticket.granted:
@@ -164,12 +178,14 @@ async def chat(body: ChatRequest, settings: SettingsDep, hub: HubDep, gate: Gate
             yield _sse("start", {"model": model.id})
             splitter = ReasoningSplitter()
             usage: dict[str, int] = {}
-            async for event in hub.stream_chat(model.id, messages):
-                if event.kind == "usage":
-                    usage = event.usage
-                    continue
-                for chunk in _split(event, splitter):
-                    yield chunk
+            # Closing the upstream stream here ends the upstream request at once.
+            async with aclosing(hub.stream_chat(model.id, messages)) as stream:
+                async for event in stream:
+                    if event.kind == "usage":
+                        usage = event.usage
+                        continue
+                    for chunk in _split(event, splitter):
+                        yield chunk
             for kind, text in splitter.flush():
                 yield _sse(kind, {"text": text})
             yield _sse("done", {"usage": usage})
@@ -177,12 +193,11 @@ async def chat(body: ChatRequest, settings: SettingsDep, hub: HubDep, gate: Gate
             yield _sse("error", {"message": error.public_message})
         finally:
             gate.leave(ticket)
+            open_tickets[client] -= 1
+            if open_tickets[client] <= 0:
+                del open_tickets[client]
 
-    return StreamingResponse(
-        events(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
-    )
+    return GuardedStream(events(), settings.stream_send_timeout_seconds, settings.stream_deadline_seconds)
 
 
 @router.post(
@@ -208,6 +223,7 @@ async def embeddings(
     dependencies=[Depends(rate_limited("document", lambda s: s.document_rate))],
 )
 async def documents(
+    request: Request,
     file: Annotated[UploadFile, File()],
     settings: SettingsDep,
     hub: HubDep,
@@ -217,14 +233,21 @@ async def documents(
     if extension_of(name) not in UPLOAD_EXTENSIONS:
         allowed = ", ".join(UPLOAD_EXTENSIONS)
         raise ApiError(415, f"Jenis berkas tidak didukung. Unggah berkas {allowed}.")
-    payload = await file.read(settings.max_upload_bytes + 1)
-    if len(payload) > settings.max_upload_bytes:
-        megabytes = settings.max_upload_bytes // (1024 * 1024)
-        raise ApiError(413, f"Berkas terlalu besar. Batasnya {megabytes} MB.")
-    try:
-        text = await anyio.to_thread.run_sync(extract_text, name, payload)
-    except DocumentError as error:
-        raise ApiError(422, str(error)) from error
+    limiter: anyio.CapacityLimiter = request.app.state.extraction_limiter
+    if limiter.statistics().tasks_waiting >= settings.max_waiting_extractions:
+        raise ApiError(503, "Banyak dokumen sedang dibaca. Coba lagi sebentar.")
+    # The file is read into memory only once a parser is free, so waiting uploads stay on disk.
+    async with limiter:
+        payload = await file.read(settings.max_upload_bytes + 1)
+        if len(payload) > settings.max_upload_bytes:
+            megabytes = settings.max_upload_bytes // (1024 * 1024)
+            raise ApiError(413, f"Berkas terlalu besar. Batasnya {megabytes} MB.")
+        try:
+            text, cut = await anyio.to_thread.run_sync(extract_text_isolated, name, payload)
+        except DocumentError as error:
+            raise ApiError(422, str(error)) from error
+        finally:
+            del payload
     chunked = chunk_text(text, settings.max_chunks)
     vectors: list[list[float]] = []
     try:
@@ -240,7 +263,7 @@ async def documents(
         dim=len(vectors[0]),
         chunks=list(chunked.chunks),
         vectors=[encode_vector(vector) for vector in vectors],
-        truncated=chunked.truncated,
+        truncated=chunked.truncated or cut,
     )
     return Envelope(success=True, data=data)
 

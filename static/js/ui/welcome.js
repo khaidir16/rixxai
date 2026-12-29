@@ -23,7 +23,7 @@ export function initWelcome({ onSuggestion }) {
 
   const refresh = () => {
     const { persona } = store.selection();
-    for (const tile of tiles) tile.setAttribute('aria-checked', String(tile.dataset.id === persona.id));
+    for (const tile of tiles) tile.setAttribute('aria-pressed', String(tile.dataset.id === persona.id));
     suggestions.replaceChildren(
       ...persona.suggestions.map((/** @type {string} */ text, /** @type {number} */ index) =>
         h(
@@ -64,7 +64,6 @@ export function initWelcome({ onSuggestion }) {
         {
           class: 'persona-tile glass',
           type: 'button',
-          role: 'radio',
           'data-id': persona.id,
           'data-glare': '',
           'data-tilt': '',
@@ -80,7 +79,7 @@ export function initWelcome({ onSuggestion }) {
     root.className = quick ? 'welcome is-quick' : 'welcome';
     root.replaceChildren(
       h('h1', { class: 'greeting' }, helloWords, h('br'), h('span', { class: 'greeting-sub' }, question)),
-      h('div', { class: 'persona-grid', role: 'radiogroup', 'aria-label': 'Pilih persona' }, tiles),
+      h('div', { class: 'persona-grid', role: 'group', 'aria-label': 'Pilih persona' }, tiles),
       suggestions,
     );
     root.hidden = false;

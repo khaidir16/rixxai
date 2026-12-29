@@ -226,18 +226,22 @@
   margin-left: calc(var(--hit) / -2);
   border-radius: 50%;
   color: var(--ink-1);
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
   transform: translateY(12px) scale(0.7);
   transition:
     opacity var(--dur-2) var(--ease-out),
-    transform var(--dur-4) var(--ease-spring);
+    transform var(--dur-4) var(--ease-spring),
+    visibility 0s linear var(--dur-2);
 }
 
 .jump.is-on {
+  visibility: visible;
   opacity: 1;
   pointer-events: auto;
   transform: none;
+  transition-delay: 0s;
 }
 
 .jump.is-on:active {

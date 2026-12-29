@@ -3,16 +3,26 @@
 from __future__ import annotations
 
 import io
+import json
+import os
 import re
+import subprocess
+import sys
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 
 UPLOAD_EXTENSIONS: tuple[str, ...] = (".pdf", ".docx", ".txt", ".md")
 MAX_PDF_PAGES = 400
-# A .docx file is a zip archive, so cap what it may expand to.
-MAX_DOCX_UNPACKED_BYTES = 60 * 1024 * 1024
+# A .docx file is a zip archive, so cap what it may expand to. The XML parts
+# hold the text and compress far better than pictures, so they get a tighter cap.
+MAX_DOCX_UNPACKED_BYTES = 40 * 1024 * 1024
+MAX_DOCX_XML_BYTES = 12 * 1024 * 1024
 CHUNK_CHARS = 900
 CHUNK_OVERLAP_CHARS = 150
+EXTRACT_TIMEOUT_SECONDS = 30.0
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_UNREADABLE = "Berkas terlalu rumit atau terlalu lama dibaca. Coba berkas yang lebih sederhana."
 
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n{2,}")
 _INLINE_SPACE = re.compile(r"[ \t\f\v]+")
@@ -52,6 +62,44 @@ def extract_text(filename: str, payload: bytes) -> str:
             "Berkas tidak berisi teks yang bisa dibaca. PDF hasil pindai perlu OCR lebih dulu."
         )
     return text
+
+
+def extract_text_isolated(filename: str, payload: bytes) -> tuple[str, bool]:
+    """Read a file in a child process and return its text and whether the text was cut.
+
+    A hostile file can make a parser spin or allocate without end. The child
+    runs under CPU and memory limits, is killed after a timeout, and starts
+    with an environment that holds no secrets.
+    """
+    extension = extension_of(filename)
+    if extension not in UPLOAD_EXTENSIONS:
+        allowed = ", ".join(UPLOAD_EXTENSIONS)
+        raise DocumentError(f"Jenis berkas tidak didukung. Unggah berkas {allowed}.")
+    environment = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(_PROJECT_ROOT)}
+    try:
+        # The command is fixed, and `extension` is one of UPLOAD_EXTENSIONS.
+        finished = subprocess.run(  # noqa: S603
+            [sys.executable, "-m", "app.extract_worker", extension],
+            input=payload,
+            stdout=subprocess.PIPE,
+            # Parser warnings can run to megabytes, and nothing reads them.
+            stderr=subprocess.DEVNULL,
+            timeout=EXTRACT_TIMEOUT_SECONDS,
+            env=environment,
+            cwd=_PROJECT_ROOT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise DocumentError(_UNREADABLE) from error
+    try:
+        result = json.loads(finished.stdout)
+    except ValueError as error:
+        # The child was stopped by a resource limit before it could answer.
+        raise DocumentError(_UNREADABLE) from error
+    if not isinstance(result, dict) or not result.get("ok"):
+        message = result.get("error") if isinstance(result, dict) else None
+        raise DocumentError(str(message or _UNREADABLE))
+    return str(result.get("text", "")), bool(result.get("cut"))
 
 
 def chunk_text(text: str, max_chunks: int) -> Chunked:
@@ -108,14 +156,20 @@ def _extract_pdf(payload: bytes) -> str:
         raise DocumentError("PDF rusak atau tidak bisa dibaca.") from error
 
 
+def _is_markup(member: str) -> bool:
+    return member.lower().endswith((".xml", ".rels"))
+
+
 def _extract_docx(payload: bytes) -> str:
     from docx import Document
     from docx.opc.exceptions import PackageNotFoundError
 
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-            unpacked = sum(entry.file_size for entry in archive.infolist())
-        if unpacked > MAX_DOCX_UNPACKED_BYTES:
+            entries = archive.infolist()
+        unpacked = sum(entry.file_size for entry in entries)
+        markup = sum(entry.file_size for entry in entries if _is_markup(entry.filename))
+        if unpacked > MAX_DOCX_UNPACKED_BYTES or markup > MAX_DOCX_XML_BYTES:
             raise DocumentError("Berkas Word terlalu besar setelah dibuka.")
         document = Document(io.BytesIO(payload))
     except DocumentError:
