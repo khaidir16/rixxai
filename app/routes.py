@@ -91,18 +91,33 @@ def rate_limited(bucket: str, pick_rule: Callable[[Settings], RateRule]) -> Call
     return dependency
 
 
+def _release(open_tickets: Counter[str], client: str) -> None:
+    open_tickets[client] -= 1
+    if open_tickets[client] <= 0:
+        del open_tickets[client]
+
+
 @asynccontextmanager
-async def upstream_slot(gate: ConcurrencyGate, max_wait_seconds: float) -> AsyncIterator[None]:
+async def upstream_slot(request: Request) -> AsyncIterator[None]:
+    """Hold one upstream slot for a short call, counted against the caller like a chat answer."""
+    settings: Settings = request.app.state.settings
+    gate: ConcurrencyGate = request.app.state.gate
+    open_tickets: Counter[str] = request.app.state.open_tickets
+    client = client_key(client_address(request, settings.trusted_proxy_hops))
+    if open_tickets[client] >= settings.max_tickets_per_client:
+        raise ApiError(429, _TOO_MANY_OPEN)
     try:
         ticket = gate.enter()
     except QueueFullError as error:
         raise ApiError(503, _QUEUE_FULL) from error
+    open_tickets[client] += 1
     try:
-        if not ticket.granted and not await ticket.wait(max_wait_seconds):
+        if not ticket.granted and not await ticket.wait(settings.queue_timeout_seconds):
             raise ApiError(503, _QUEUE_SLOW)
         yield
     finally:
         gate.leave(ticket)
+        _release(open_tickets, client)
 
 
 @router.get("/health", response_model=Envelope[HealthOut])
@@ -193,9 +208,7 @@ async def chat(
             yield _sse("error", {"message": error.public_message})
         finally:
             gate.leave(ticket)
-            open_tickets[client] -= 1
-            if open_tickets[client] <= 0:
-                del open_tickets[client]
+            _release(open_tickets, client)
 
     return GuardedStream(events(), settings.stream_send_timeout_seconds, settings.stream_deadline_seconds)
 
@@ -205,11 +218,9 @@ async def chat(
     response_model=Envelope[EmbedOut],
     dependencies=[Depends(rate_limited("embed", lambda s: s.embed_rate))],
 )
-async def embeddings(
-    body: EmbedRequest, settings: SettingsDep, hub: HubDep, gate: GateDep
-) -> Envelope[EmbedOut]:
+async def embeddings(request: Request, body: EmbedRequest, hub: HubDep) -> Envelope[EmbedOut]:
     try:
-        async with upstream_slot(gate, settings.queue_timeout_seconds):
+        async with upstream_slot(request):
             vectors = await hub.embed(body.texts)
     except UpstreamError as error:
         raise ApiError(error.status, error.public_message) from error
@@ -227,7 +238,6 @@ async def documents(
     file: Annotated[UploadFile, File()],
     settings: SettingsDep,
     hub: HubDep,
-    gate: GateDep,
 ) -> Envelope[DocumentOut]:
     name = (file.filename or "dokumen").replace("\\", "/").rsplit("/", 1)[-1][:120]
     if extension_of(name) not in UPLOAD_EXTENSIONS:
@@ -253,7 +263,7 @@ async def documents(
     try:
         for start in range(0, len(chunked.chunks), _EMBED_BATCH):
             batch = chunked.chunks[start : start + _EMBED_BATCH]
-            async with upstream_slot(gate, settings.queue_timeout_seconds):
+            async with upstream_slot(request):
                 vectors.extend(await hub.embed(batch))
     except UpstreamError as error:
         raise ApiError(error.status, error.public_message) from error

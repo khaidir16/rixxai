@@ -225,6 +225,23 @@ class TestEmbeddings:
         assert sum(value * value for value in vector) == pytest.approx(1.0, abs=1e-5)
         assert gateway.sent_json("/api/embed")[0] == {"model": "bge-m3:latest", "input": ["apa itu banjir"]}
 
+    def test_counts_short_upstream_calls_against_the_same_cap_as_chat(
+        self, make_client: Callable[..., TestClient], gateway: FakeGateway
+    ) -> None:
+        client = make_client(max_tickets_per_client=2)
+        open_tickets = client.app.state.open_tickets
+        open_tickets["testclient"] = 2
+
+        refused = client.post("/api/embeddings", json={"texts": ["halo"]})
+        upload = client.post("/api/documents", files={"file": ("a.txt", b"Isi dokumen pendek.")})
+        open_tickets["testclient"] = 1
+        allowed = client.post("/api/embeddings", json={"texts": ["halo"]})
+
+        assert (refused.status_code, upload.status_code, allowed.status_code) == (429, 429, 200)
+        assert "Tunggu jawaban sebelumnya selesai" in refused.json()["error"]
+        assert open_tickets["testclient"] == 1
+        assert len(gateway.sent_json("/api/embed")) == 1
+
     def test_rejects_blank_text(self, client: TestClient) -> None:
         response = client.post("/api/embeddings", json={"texts": ["  "]})
 
