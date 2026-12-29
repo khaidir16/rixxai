@@ -104,6 +104,9 @@ const PALETTES = {
 const LONG_SIDE_PX = 880;
 const FRAME_MS = 1000 / 30;
 const BUSY_SPEED = 2.4;
+// A device that averages more than this per frame, in two runs in a row, cannot afford the animation.
+const SLOW_FRAME_MS = 55;
+const SLOW_SAMPLE_FRAMES = 24;
 
 /**
  * @param {WebGLRenderingContext} gl
@@ -126,9 +129,10 @@ function compile(gl, type, source) {
  * Start the backdrop. Returns null where WebGL is missing, in which case the
  * CSS gradient under the canvas stays visible.
  * @param {HTMLCanvasElement} canvas
+ * @param {() => void} [onSlow] Called once when the device proves too slow and the field goes still.
  * @returns {{ setBusy: (busy: boolean) => void, refresh: () => void } | null}
  */
-export function startBackdrop(canvas) {
+export function startBackdrop(canvas, onSlow) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
   if (!gl) return null;
   let program;
@@ -170,6 +174,10 @@ export function startBackdrop(canvas) {
   let busy = false;
   let lastFrame = 0;
   let frame = 0;
+  let still = false;
+  let sampledFrames = 0;
+  let sampledMs = 0;
+  let slowRuns = 0;
 
   const resize = () => {
     const scale = Math.min(1, LONG_SIDE_PX / Math.max(innerWidth, innerHeight));
@@ -202,6 +210,24 @@ export function startBackdrop(canvas) {
     frame = requestAnimationFrame(tick);
     const elapsed = now - lastFrame;
     if (elapsed < FRAME_MS) return;
+    // The first frame after a pause has no meaningful duration.
+    if (lastFrame > 0) {
+      sampledFrames += 1;
+      sampledMs += elapsed;
+      if (sampledFrames >= SLOW_SAMPLE_FRAMES) {
+        slowRuns = sampledMs / sampledFrames > SLOW_FRAME_MS ? slowRuns + 1 : 0;
+        if (slowRuns >= 2) {
+          still = true;
+          cancelAnimationFrame(frame);
+          frame = 0;
+          draw();
+          onSlow?.();
+          return;
+        }
+        sampledFrames = 0;
+        sampledMs = 0;
+      }
+    }
     lastFrame = now;
     const step = Math.min(elapsed, 100) / 1000;
     energy += ((busy ? 1 : 0) - energy) * Math.min(1, step * 2.5);
@@ -215,11 +241,13 @@ export function startBackdrop(canvas) {
     cancelAnimationFrame(frame);
     frame = 0;
     if (document.hidden) return;
-    if (reducedMotion.matches) {
+    if (reducedMotion.matches || still) {
       draw();
       return;
     }
     lastFrame = 0;
+    sampledFrames = 0;
+    sampledMs = 0;
     frame = requestAnimationFrame(tick);
   };
 

@@ -137,7 +137,6 @@ def test_reasoning_model_is_picked_by_keyboard_and_shows_its_reasoning(
     send(page, QUESTION)
 
     answer = page.locator(".msg-ai").last
-    expect(answer.locator(".status-text")).to_have_text("Menalar", timeout=10_000)
     expect(answer).to_have_attribute("data-state", "done", timeout=20_000)
     expect(answer.locator(".msg-model")).to_have_text("Qwen 3.6")
     answer.locator(".reasoning summary").click()

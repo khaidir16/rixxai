@@ -15,18 +15,32 @@ import { initTheme } from './ui/theme.js';
 import { toast } from './ui/toast.js';
 import { initWelcome } from './ui/welcome.js';
 
-const backdrop = startBackdrop(/** @type {HTMLCanvasElement} */ (byId('backdrop')));
+/** @type {(() => void)[]} */
+let lenses = [];
+let lowPower = false;
+
+/** On a device that cannot keep up, the costly effects go and the plain glass stays. */
+function enterLowPower() {
+  lowPower = true;
+  document.body.classList.add('is-lite');
+  for (const detach of lenses) detach();
+  lenses = [];
+}
+
+const backdrop = startBackdrop(/** @type {HTMLCanvasElement} */ (byId('backdrop')), enterLowPower);
 initTheme(() => backdrop?.refresh());
 initGlare();
 
 function attachLenses() {
-  if (!lensSupported()) return;
+  if (lowPower || !lensSupported()) return;
   const defs = /** @type {SVGDefsElement} */ (/** @type {unknown} */ (byId('fx-defs')));
-  attachLens(byId('sidebar'), defs, { bezel: 22, strength: 54, blur: 15 });
-  attachLens(byId('composer'), defs, { bezel: 18, strength: 50, blur: 13 });
-  for (const id of ['persona-pill', 'model-pill', 'sidebar-open', 'new-chat-top', 'jump']) {
-    attachLens(byId(id), defs, { bezel: 13, strength: 34, blur: 11 });
-  }
+  lenses = [
+    attachLens(byId('sidebar'), defs, { bezel: 22, strength: 54, blur: 15 }),
+    attachLens(byId('composer'), defs, { bezel: 18, strength: 50, blur: 13 }),
+    ...['persona-pill', 'model-pill', 'sidebar-open', 'new-chat-top', 'jump'].map((id) =>
+      attachLens(byId(id), defs, { bezel: 13, strength: 34, blur: 11 }),
+    ),
+  ];
 }
 
 /** @param {string} message */

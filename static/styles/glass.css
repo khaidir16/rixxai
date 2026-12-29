@@ -63,6 +63,17 @@
   transition: opacity var(--dur-3) var(--ease-out);
 }
 
+/* Low-power mode, set by main.js when frames run slow: a lighter blur and no pointer glare. */
+body.is-lite {
+  --glass-blur: 12px;
+  --glare-alpha: 0;
+}
+
+body.is-lite .edge {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Round icon button. The hit area stays 42px even when the glyph is small. */
 .icon-btn {
   position: relative;
