@@ -10,9 +10,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
-      # Diisi di dasbor Render, tidak disimpan di repo.
-      - key: COMPUTEHUB_API_KEY
-        sync: false
+      # COMPUTEHUB_API_KEY sengaja tidak ditulis di sini. Tambahkan di dasbor Render
+      # (Environment) atau lewat API Render setelah layanan terbuat. Sebelum kunci itu
+      # ada, layanan berhenti saat mulai dengan pesan yang menyebut variabel ini.
       # Lihat README bagian "Alamat pengguna di balik proxy" untuk cara memeriksa nilainya.
       - key: TRUSTED_PROXY_HOPS
         value: "2"

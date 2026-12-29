@@ -50,9 +50,11 @@ Buka `http://localhost:8000`.
 
 ## Deploy ke Render
 
-1. Buka <https://render.com/deploy?repo=https://github.com/khaidir16/rixxai> dan masuk dengan akun Render.
-2. Render membaca `render.yaml` lalu meminta nilai `COMPUTEHUB_API_KEY`. Tempel kunci dari ComputeHub di sana.
-3. Tekan **Apply**. Setelah build selesai, Render memberi alamat seperti `https://rixxai.onrender.com`.
+1. Buka <https://render.com/deploy?repo=https://github.com/khaidir16/rixxai>, masuk dengan akun Render, lalu tekan **Apply**. Render membaca `render.yaml` dan membuat layanan `rixxai`.
+2. Buka layanan itu di dasbor, pilih **Environment**, lalu tambahkan `COMPUTEHUB_API_KEY` berisi kunci dari ComputeHub. Deploy pertama gagal sebelum langkah ini karena kuncinya belum ada.
+3. Simpan. Render men-deploy ulang dan memberi alamat seperti `https://rixxai.onrender.com`.
+
+API Render menolak pembuatan layanan dari akun tanpa kartu pembayaran, termasuk untuk paket gratis, sehingga langkah pertama harus lewat dasbor. Variabel lingkungan dan deploy ulang bisa diatur lewat API.
 
 Paket gratis Render menidurkan layanan setelah 15 menit tanpa pengunjung. Kunjungan pertama sesudah itu menunggu sekitar satu menit sampai layanan menyala lagi.
 
