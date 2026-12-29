@@ -1,0 +1,251 @@
+/* Bottom dock: document chips, composer, and the jump button. */
+
+.dock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--gutter) max(10px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.dock > * {
+  width: 100%;
+  max-width: var(--column);
+  pointer-events: auto;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 7px;
+  border-radius: var(--r-xl);
+  transition:
+    box-shadow var(--dur-3) var(--ease-out),
+    transform var(--dur-4) var(--ease-spring);
+}
+
+.composer:focus-within {
+  box-shadow:
+    var(--lift-shadow),
+    0 0 0 1px color-mix(in oklch, var(--sun) 40%, transparent),
+    0 0 44px -12px color-mix(in oklch, var(--sun) 55%, transparent);
+}
+
+/* While an answer is on its way, light travels around the rim. */
+.composer.is-busy::before {
+  background: conic-gradient(
+    from var(--rim-angle),
+    var(--sun) 0deg,
+    var(--coral) 40deg,
+    var(--rim-lo) 110deg,
+    var(--rim-lo) 200deg,
+    var(--sea) 290deg,
+    var(--sun) 360deg
+  );
+  padding: 1.5px;
+  animation: rim-travel 2.6s linear infinite;
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: min(220px, 40vh);
+  padding: 10px 6px;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+}
+
+.composer textarea::placeholder {
+  color: var(--ink-3);
+}
+
+.composer textarea:focus-visible {
+  outline: none;
+}
+
+.send {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* The accent fills the button like liquid once there is something to send. */
+.send::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(160deg, var(--sun), var(--coral));
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.5);
+  transform: translateY(102%);
+  transition: transform var(--dur-4) var(--ease-spring);
+}
+
+.send:not(:disabled)::before {
+  transform: none;
+}
+
+.send:not(:disabled) {
+  color: var(--on-accent);
+}
+
+.send:not(:disabled):hover {
+  transform: scale(1.07);
+}
+
+.send:not(:disabled):active {
+  transform: scale(0.92);
+  transition-duration: var(--dur-1);
+}
+
+.send .icon {
+  position: relative;
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-4) var(--ease-spring),
+    filter var(--dur-2) var(--ease-out);
+}
+
+.send .icon-stop,
+.composer.is-busy .send .icon-send {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.4) rotate(-90deg);
+}
+
+.composer.is-busy .send .icon-stop {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.dock-note {
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+  text-align: center;
+}
+
+/* Documents attached to the conversation. */
+.doc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.doc-chips:empty {
+  display: none;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(100%, 260px);
+  height: 34px;
+  padding: 0 4px 0 10px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--glass-fill-solid);
+  box-shadow:
+    inset 0 1px 0 var(--rim-mid),
+    inset 0 0 0 1px var(--hairline),
+    0 6px 18px -10px oklch(8% 0.03 240 / 0.6);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.chip .icon {
+  width: 15px;
+  height: 15px;
+  color: var(--sun);
+}
+
+.chip-name {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip .icon-btn {
+  position: relative;
+  width: 26px;
+  height: 26px;
+}
+
+.chip .icon-btn .icon {
+  width: 13px;
+  height: 13px;
+  color: inherit;
+}
+
+/* A document that the server is still reading fills up like a glass of water. */
+.chip.is-busy {
+  padding-right: 12px;
+}
+
+.chip.is-busy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--sea) 42%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: chip-flow 1.5s var(--ease-in-out) infinite;
+}
+
+.jump {
+  position: absolute;
+  top: -54px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin-left: calc(var(--hit) / -2);
+  border-radius: 50%;
+  color: var(--ink-1);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px) scale(0.7);
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-4) var(--ease-spring);
+}
+
+.jump.is-on {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.jump.is-on:active {
+  transform: scale(0.92);
+}
+
+@media (max-width: 640px) {
+  .dock-note {
+    display: none;
+  }
+}

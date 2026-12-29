@@ -1,1 +1,131 @@
-<!doctype html><title>RixxAI</title>
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>RixxAI</title>
+  <meta name="description" content="RixxAI: ruang obrolan AI bersama dengan pilihan model, persona, dan tanya jawab dokumen.">
+  <meta name="theme-color" content="#06141d">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/glass.css">
+  <link rel="stylesheet" href="/styles/shell.css">
+  <link rel="stylesheet" href="/styles/thread.css">
+  <link rel="stylesheet" href="/styles/prose.css">
+  <link rel="stylesheet" href="/styles/dock.css">
+  <link rel="stylesheet" href="/styles/overlays.css">
+  <link rel="stylesheet" href="/styles/motion.css">
+  <script src="/js/theme-boot.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#composer-input">Lompat ke kolom pesan</a>
+  <canvas class="backdrop" id="backdrop" aria-hidden="true"></canvas>
+  <div class="veil" aria-hidden="true"></div>
+
+  <svg class="fx-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs id="fx-defs">
+      <filter id="goo" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="soft"/>
+        <feColorMatrix in="soft" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/>
+      </filter>
+    </defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><path d="M9.5 4.5v15"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7.4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H8a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 8 20.5h8a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="3"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l.8 11a2 2 0 0 0 2 1.9h4.4a2 2 0 0 0 2-1.9L17 7"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m5 19 .8-4L16 4.8a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L9 18.2z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17z"/><path d="M12 10v4M12 16.8v.2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5.5a3 3 0 0 0-5.6-1.2A3.2 3.2 0 0 0 4.5 9a3.3 3.3 0 0 0 .6 5.6A3.2 3.2 0 0 0 12 16zM12 5.5a3 3 0 0 1 5.6-1.2A3.2 3.2 0 0 1 19.5 9a3.3 3.3 0 0 1-.6 5.6A3.2 3.2 0 0 1 12 16z"/><path d="M12 5.5v14"/></symbol>
+    <symbol id="i-umum" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7z"/><path d="M18.5 16.5v4M16.5 18.5h4"/></symbol>
+    <symbol id="i-kode" viewBox="0 0 24 24"><path d="m8.5 8-4.5 4 4.5 4M15.5 8l4.5 4-4.5 4M13.5 5.5l-3 13"/></symbol>
+    <symbol id="i-penerjemah" viewBox="0 0 24 24"><path d="M4 6h9M8.5 4v2M11 6c-.8 3.6-3 6.3-6.5 8M6.5 9.5c1 2 2.6 3.5 5 4.5M12.5 20l4-9.5 4 9.5M14 16.5h5"/></symbol>
+    <symbol id="i-medis" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.3-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 3c0 5.7-7.5 10-7.5 10z"/><path d="M8 12.5h2l1.2-2.3 1.8 4 1.1-1.7H16"/></symbol>
+    <symbol id="i-sahabat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4.5 19.5l1.3-4.2A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 12.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <aside class="sidebar glass" id="sidebar" aria-label="Riwayat percakapan" data-glare>
+      <div class="sidebar-head">
+        <span class="brand"><span class="orb" aria-hidden="true"></span><span class="brand-name">RixxAI</span></span>
+        <button class="icon-btn" id="sidebar-close" type="button" aria-label="Tutup panel riwayat"><svg class="icon"><use href="#i-panel"/></svg></button>
+      </div>
+      <button class="btn-new" id="new-chat" type="button"><svg class="icon"><use href="#i-plus"/></svg><span>Percakapan baru</span></button>
+      <label class="search">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input type="search" id="history-search" placeholder="Cari percakapan" aria-label="Cari percakapan" autocomplete="off">
+      </label>
+      <nav class="history" id="history" aria-label="Daftar percakapan"></nav>
+      <div class="sidebar-foot">
+        <button class="foot-btn" id="open-docs" type="button"><svg class="icon"><use href="#i-file"/></svg><span>Dokumen</span><span class="count" id="docs-count" hidden></span></button>
+        <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Ganti tema terang atau gelap">
+          <svg class="icon icon-sun"><use href="#i-sun"/></svg><svg class="icon icon-moon"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <main class="stage" id="stage">
+      <div class="edge edge-top" aria-hidden="true"></div>
+      <header class="topbar">
+        <button class="icon-btn glass" id="sidebar-open" type="button" aria-label="Buka panel riwayat" aria-controls="sidebar" aria-expanded="false" data-glare><svg class="icon"><use href="#i-menu"/></svg></button>
+        <div class="pickers">
+          <button class="pill glass" id="persona-pill" type="button" aria-haspopup="listbox" aria-expanded="false" data-glare>
+            <svg class="icon pill-icon"><use id="persona-pill-icon" href="#i-umum"/></svg><span class="pill-label" id="persona-pill-label">Persona</span><svg class="icon chevron"><use href="#i-chevron"/></svg>
+          </button>
+          <button class="pill glass" id="model-pill" type="button" aria-haspopup="listbox" aria-expanded="false" data-glare>
+            <span class="pill-label" id="model-pill-label">Model</span><svg class="icon chevron"><use href="#i-chevron"/></svg>
+          </button>
+        </div>
+        <button class="icon-btn glass" id="new-chat-top" type="button" aria-label="Percakapan baru" data-glare><svg class="icon"><use href="#i-plus"/></svg></button>
+      </header>
+
+      <section class="thread" id="thread" aria-label="Percakapan" tabindex="-1">
+        <div class="thread-inner">
+          <div class="welcome" id="welcome" hidden></div>
+          <ol class="messages" id="messages"></ol>
+        </div>
+      </section>
+
+      <div class="edge edge-bottom" aria-hidden="true"></div>
+      <footer class="dock" id="dock">
+        <button class="jump glass" id="jump" type="button" aria-label="Ke pesan terbaru" data-glare><svg class="icon"><use href="#i-down"/></svg></button>
+        <ul class="doc-chips" id="doc-chips" aria-label="Dokumen yang dipakai percakapan ini"></ul>
+        <form class="composer glass" id="composer" data-glare>
+          <button class="icon-btn" id="attach" type="button" aria-label="Lampirkan dokumen"><svg class="icon"><use href="#i-clip"/></svg></button>
+          <textarea id="composer-input" rows="1" placeholder="Tulis pesan" aria-label="Pesan untuk RixxAI" autocomplete="off"></textarea>
+          <button class="send" id="send" type="submit" aria-label="Kirim pesan" disabled>
+            <svg class="icon icon-send"><use href="#i-send"/></svg><svg class="icon icon-stop"><use href="#i-stop"/></svg>
+          </button>
+          <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" hidden>
+        </form>
+        <p class="dock-note">Jawaban AI bisa keliru. Periksa lagi informasi yang penting.</p>
+      </footer>
+    </main>
+  </div>
+
+  <div id="overlays"></div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <p class="sr-only" id="announcer" role="status" aria-live="polite"></p>
+  <div class="dropzone" id="dropzone" aria-hidden="true">
+    <div class="dropzone-card glass"><svg class="icon"><use href="#i-upload"/></svg><p>Lepas berkas untuk dipakai di percakapan ini</p><span>PDF, DOCX, TXT, atau MD</span></div>
+  </div>
+  <noscript><p class="noscript">RixxAI membutuhkan JavaScript agar bisa dipakai.</p></noscript>
+</body>
+</html>

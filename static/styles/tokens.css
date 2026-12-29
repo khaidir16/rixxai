@@ -1,0 +1,212 @@
+/* Design tokens. The dark theme is dusk over the Losari shore, the light theme is its morning. */
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@property --rim-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 215deg;
+}
+
+@property --spin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-hero: clamp(2.1rem, 1.25rem + 3.4vw, 3.75rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-2xl: 34px;
+  --r-pill: 999px;
+
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 520ms;
+  --dur-5: 820ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.84, 0.3);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.7, 0.64, 1);
+
+  --sidebar-w: 292px;
+  --gutter: 14px;
+  --column: 780px;
+  --topbar-h: 68px;
+  --dock-h: 132px;
+  --hit: 42px;
+
+  --glass-blur: 22px;
+  --glass-sat: 1.7;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0, 0.008 1.1%, 0.031 2.2%, 0.129 4.8%, 0.257 7.2%, 0.671 14.2%, 0.789 16.5%, 0.881 18.6%,
+      0.957 20.7%, 1.019 22.9%, 1.063 25.1%, 1.094 27.4%, 1.114 30.7%, 1.112 34.5%, 1.018 49.9%,
+      0.99 59.1%, 0.996 71.6%, 1.001 84.4%, 1
+    );
+    --ease-bounce: linear(
+      0, 0.011 0.9%, 0.045 1.9%, 0.181 4.1%, 0.731 10.7%, 0.932 13.8%, 1.073 17%, 1.142 19.6%,
+      1.176 22.4%, 1.179 25.3%, 1.154 28.6%, 1.027 39.4%, 0.985 44.5%, 0.969 50.2%, 0.975 58.6%,
+      1.003 78.2%, 1
+    );
+  }
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ground: oklch(15% 0.032 232);
+  --ink-1: oklch(97% 0.008 210);
+  --ink-2: oklch(86% 0.018 215);
+  --ink-3: oklch(72% 0.026 218);
+  --ink-inverse: oklch(20% 0.04 60);
+
+  --sun: oklch(84% 0.135 72);
+  --coral: oklch(74% 0.155 32);
+  --sea: oklch(80% 0.105 195);
+  --accent: var(--sun);
+  --accent-strong: oklch(78% 0.16 58);
+  --on-accent: oklch(22% 0.05 55);
+  --danger: oklch(76% 0.15 22);
+
+  --edge-cover: oklch(15% 0.032 232 / 0.86);
+  --veil: oklch(15% 0.032 232 / 0.5);
+  --veil-soft: oklch(15% 0.032 232 / 0.1);
+
+  --glass-fill: linear-gradient(180deg, oklch(100% 0 0 / 0.105), oklch(100% 0 0 / 0.045)),
+    oklch(22% 0.045 228 / 0.42);
+  --glass-fill-solid: oklch(24% 0.045 228 / 0.86);
+  --glass-fill-thick: linear-gradient(180deg, oklch(100% 0 0 / 0.1), oklch(100% 0 0 / 0.04)),
+    oklch(20% 0.045 228 / 0.74);
+  --surface-1: oklch(100% 0 0 / 0.055);
+  --surface-2: oklch(100% 0 0 / 0.095);
+  --surface-3: oklch(100% 0 0 / 0.15);
+  --hairline: oklch(100% 0 0 / 0.11);
+  --rim-hi: oklch(100% 0 0 / 0.62);
+  --rim-mid: oklch(100% 0 0 / 0.26);
+  --rim-lo: oklch(100% 0 0 / 0.07);
+  --sheen: oklch(100% 0 0 / 0.085);
+  --glare-alpha: 0.2;
+  --glass-shadow: 0 1px 1px oklch(8% 0.03 240 / 0.3), 0 10px 28px -10px oklch(8% 0.03 240 / 0.55),
+    0 30px 70px -30px oklch(8% 0.03 240 / 0.6);
+  --lift-shadow: 0 2px 4px oklch(8% 0.03 240 / 0.35), 0 22px 50px -14px oklch(8% 0.03 240 / 0.7);
+
+  --bubble: linear-gradient(160deg, oklch(84% 0.135 72 / 0.24), oklch(74% 0.155 32 / 0.18)),
+    oklch(19% 0.04 45 / 0.62);
+  --bubble-rim: oklch(88% 0.11 72 / 0.38);
+  --code-bg: oklch(12% 0.028 235 / 0.74);
+  --code-head: oklch(100% 0 0 / 0.05);
+  --focus: oklch(86% 0.12 195);
+
+  --hl-keyword: oklch(80% 0.13 20);
+  --hl-string: oklch(86% 0.12 130);
+  --hl-number: oklch(84% 0.13 72);
+  --hl-title: oklch(82% 0.1 215);
+  --hl-attr: oklch(82% 0.1 300);
+  --hl-comment: oklch(66% 0.03 220);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --ground: oklch(95% 0.018 212);
+  --ink-1: oklch(23% 0.035 236);
+  --ink-2: oklch(36% 0.035 236);
+  --ink-3: oklch(47% 0.03 236);
+  --ink-inverse: oklch(98% 0.01 80);
+
+  --sun: oklch(70% 0.165 58);
+  --coral: oklch(62% 0.19 28);
+  --sea: oklch(52% 0.1 205);
+  --accent: oklch(60% 0.175 45);
+  --accent-strong: oklch(55% 0.18 40);
+  --on-accent: oklch(99% 0.01 80);
+  --danger: oklch(52% 0.19 25);
+
+  --edge-cover: oklch(96% 0.014 212 / 0.86);
+  --veil: oklch(97% 0.012 212 / 0.4);
+  --veil-soft: oklch(97% 0.012 212 / 0.06);
+
+  --glass-fill: linear-gradient(180deg, oklch(100% 0 0 / 0.58), oklch(100% 0 0 / 0.26)),
+    oklch(97% 0.015 212 / 0.22);
+  --glass-fill-solid: oklch(98% 0.01 212 / 0.9);
+  --glass-fill-thick: linear-gradient(180deg, oklch(100% 0 0 / 0.8), oklch(100% 0 0 / 0.6)),
+    oklch(97% 0.015 212 / 0.5);
+  --surface-1: oklch(100% 0 0 / 0.46);
+  --surface-2: oklch(100% 0 0 / 0.68);
+  --surface-3: oklch(100% 0 0 / 0.9);
+  --hairline: oklch(30% 0.04 236 / 0.11);
+  --rim-hi: oklch(100% 0 0 / 0.98);
+  --rim-mid: oklch(100% 0 0 / 0.7);
+  --rim-lo: oklch(100% 0 0 / 0.34);
+  --sheen: oklch(100% 0 0 / 0.42);
+  --glare-alpha: 0.55;
+  --glass-shadow: 0 1px 1px oklch(40% 0.06 225 / 0.07), 0 10px 26px -12px oklch(40% 0.06 225 / 0.26),
+    0 30px 70px -34px oklch(40% 0.06 225 / 0.34);
+  --lift-shadow: 0 2px 4px oklch(40% 0.06 225 / 0.1), 0 24px 54px -16px oklch(40% 0.06 225 / 0.36);
+
+  --bubble: linear-gradient(160deg, oklch(100% 0 0 / 0.78), oklch(96% 0.05 70 / 0.72));
+  --bubble-rim: oklch(100% 0 0 / 0.95);
+  --code-bg: oklch(100% 0 0 / 0.62);
+  --code-head: oklch(30% 0.04 236 / 0.045);
+  --focus: oklch(50% 0.13 215);
+
+  --hl-keyword: oklch(50% 0.19 20);
+  --hl-string: oklch(46% 0.12 145);
+  --hl-number: oklch(52% 0.15 55);
+  --hl-title: oklch(46% 0.13 240);
+  --hl-attr: oklch(48% 0.15 300);
+  --hl-comment: oklch(52% 0.03 230);
+}
+
+@media (max-width: 860px) {
+  :root {
+    --gutter: 10px;
+    --topbar-h: 62px;
+    --glass-blur: 16px;
+  }
+}

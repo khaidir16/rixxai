@@ -1,0 +1,232 @@
+/* The glass material and the controls made of it. */
+
+.glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow: var(--glass-shadow);
+}
+
+/* Surfaces that sit over text carry a denser tint so that their own text stays readable. */
+.glass-thick {
+  background: var(--glass-fill-thick);
+}
+
+/* Chromium only: the backdrop bends inward along the rim (see js/fx/lens.js). */
+.glass.has-lens {
+  -webkit-backdrop-filter: var(--lens);
+  backdrop-filter: var(--lens);
+}
+
+/* Rim light. The bright arc turns toward the pointer. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--rim-angle),
+    var(--rim-hi) 0deg,
+    var(--rim-lo) 62deg,
+    var(--rim-lo) 140deg,
+    var(--rim-mid) 186deg,
+    var(--rim-lo) 232deg,
+    var(--rim-lo) 300deg,
+    var(--rim-hi) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  transition: --rim-angle 420ms var(--ease-out);
+}
+
+/* Sheen from above, plus a soft glare that follows the pointer. */
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      220px circle at var(--gx, 50%) var(--gy, -60%),
+      oklch(100% 0 0 / calc(var(--glare-alpha) * var(--glare, 0))),
+      transparent 72%
+    ),
+    linear-gradient(180deg, var(--sheen), transparent 44%);
+  pointer-events: none;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+/* Round icon button. The hit area stays 42px even when the glyph is small. */
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.icon-btn:not(.glass):hover {
+  background-color: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.icon-btn.glass {
+  color: var(--ink-1);
+}
+
+.icon-btn:active,
+.pill:active,
+.btn-new:active,
+.foot-btn:active,
+.btn:active {
+  transform: scale(0.955);
+  transition-duration: var(--dur-1);
+}
+
+/* Capsule that names the current choice and opens a picker. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--hit);
+  padding: 0 12px 0 14px;
+  border-radius: var(--r-pill);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  word-spacing: 0.12em;
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+
+.pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+
+.pill .chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-3);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+
+.pill[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* Text button used inside sheets and notices. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--hit);
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.btn:hover {
+  background: var(--surface-3);
+}
+
+.btn-accent {
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+  box-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.45),
+    0 8px 22px -8px color-mix(in oklch, var(--accent) 70%, transparent);
+  color: var(--on-accent);
+}
+
+.btn-accent:hover {
+  background: linear-gradient(180deg, color-mix(in oklch, var(--accent) 88%, white), var(--accent));
+}
+
+/* The living mark of the app: a drop of dusk light. */
+.orb {
+  --orb-size: 26px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  background: conic-gradient(from var(--spin), var(--sun), var(--coral), var(--sea), var(--sun));
+  box-shadow:
+    inset 0 0 0 1px oklch(100% 0 0 / 0.35),
+    inset 0 -4px 8px oklch(20% 0.05 240 / 0.28),
+    0 4px 14px -4px color-mix(in oklch, var(--coral) 70%, transparent);
+  animation:
+    orb-spin 14s linear infinite,
+    orb-wobble 7s var(--ease-in-out) infinite;
+}
+
+.orb::after {
+  content: "";
+  position: absolute;
+  top: 14%;
+  left: 18%;
+  width: 42%;
+  height: 30%;
+  border-radius: 50%;
+  background: oklch(100% 0 0 / 0.62);
+  filter: blur(1.5px);
+  transform: rotate(-24deg);
+}
+
+body.is-streaming .orb {
+  animation-duration: 3.2s, 2.4s;
+}
+
+.count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

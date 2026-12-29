@@ -1,0 +1,274 @@
+/* Keyframes, entrances, view transitions, and the reduced-motion override. */
+
+@keyframes orb-spin {
+  to {
+    --spin: 360deg;
+  }
+}
+
+@keyframes orb-wobble {
+  0%,
+  100% {
+    border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  }
+  33% {
+    border-radius: 56% 44% 46% 54% / 44% 56% 46% 54%;
+  }
+  66% {
+    border-radius: 44% 56% 56% 44% / 56% 46% 54% 44%;
+  }
+}
+
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translateX(-11px) scale(0.86);
+  }
+  50% {
+    transform: translateX(11px) scale(1.12);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes drop-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.72);
+  }
+}
+
+@keyframes rim-travel {
+  to {
+    --rim-angle: 575deg;
+  }
+}
+
+@keyframes chip-flow {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(var(--rise, 18px)) scale(0.985);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(-18px) scale(0.96);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateX(-28px) scale(0.97);
+  }
+}
+
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateY(0.5em) rotate(3deg);
+  }
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.86);
+  }
+}
+
+@keyframes option-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(18px) scale(0.9);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(8px) scale(0.94);
+  }
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+
+/* Load-in: the chrome settles into place once the app has its data. */
+body:not(.is-ready) .app {
+  visibility: hidden;
+}
+
+body.is-ready .sidebar {
+  animation: slide-in var(--dur-5) var(--ease-spring) both;
+}
+
+body.is-ready .topbar > *,
+body.is-ready .pickers > * {
+  animation: drop-in var(--dur-5) var(--ease-spring) both;
+  animation-delay: calc(90ms + var(--i, 0) * 60ms);
+}
+
+body.is-ready .pickers {
+  animation: none;
+}
+
+body.is-ready .pickers > :nth-child(1) {
+  --i: 1;
+}
+
+body.is-ready .pickers > :nth-child(2) {
+  --i: 2;
+}
+
+body.is-ready #new-chat-top {
+  --i: 3;
+}
+
+body.is-ready .composer,
+body.is-ready .dock-note {
+  --rise: 34px;
+  animation: rise-in var(--dur-5) var(--ease-spring) both;
+  animation-delay: 160ms;
+}
+
+body.is-ready .dock-note {
+  animation-delay: 300ms;
+}
+
+/* Entrances that replay whenever the element is created. */
+.greeting .w {
+  animation: word-in 760ms var(--ease-out) both;
+  animation-delay: calc(120ms + var(--i, 0) * 70ms);
+}
+
+.persona-tile,
+.suggestions li,
+.history-item.is-new,
+.chip,
+.doc-row,
+.source {
+  animation: rise-in var(--dur-5) var(--ease-spring) both;
+  animation-delay: calc(var(--delay, 0ms) + var(--i, 0) * 55ms);
+}
+
+.persona-tile {
+  --delay: 380ms;
+}
+
+.suggestions li {
+  --delay: 140ms;
+  --rise: 10px;
+}
+
+.welcome.is-quick .persona-tile,
+.welcome.is-quick .greeting .w {
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+.msg.is-new.msg-user .bubble {
+  transform-origin: 100% 100%;
+  animation: bubble-in var(--dur-4) var(--ease-bounce) both;
+}
+
+.msg.is-new.msg-ai {
+  animation: rise-in var(--dur-4) var(--ease-out) both;
+  animation-delay: 120ms;
+}
+
+.messages.is-swapping .msg {
+  --rise: 10px;
+  animation: rise-in var(--dur-3) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 28ms);
+}
+
+.status,
+.notice,
+.reasoning {
+  --rise: 8px;
+  animation: rise-in var(--dur-3) var(--ease-out) both;
+}
+
+/* Theme change: the new theme spreads from the toggle like a ripple. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.is-theme-switch::view-transition-new(root) {
+  animation: theme-reveal 720ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .blob i:nth-child(1) {
+    transform: translateX(-9px);
+  }
+
+  .blob i:nth-child(3) {
+    transform: translateX(9px);
+  }
+
+  html.is-theme-switch::view-transition-new(root) {
+    animation: none;
+  }
+}
