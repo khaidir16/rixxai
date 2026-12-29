@@ -72,6 +72,8 @@ class Settings:
             document_rate=RateRule(_positive_int(source, "DOCUMENT_RATE_PER_10_MINUTES", 6), 600.0),
             max_tickets_per_client=_positive_int(source, "MAX_TICKETS_PER_CLIENT", 3),
             frame_ancestors=_frame_ancestors(source.get("FRAME_ANCESTORS", "")),
+            max_upload_bytes=_positive_int(source, "MAX_UPLOAD_MB", 10) * 1024 * 1024,
+            stream_deadline_seconds=float(_positive_int(source, "STREAM_DEADLINE_SECONDS", 360)),
         )
 
 

@@ -3,6 +3,18 @@ name = "rixxai"
 version = "1.0.0"
 description = "Web chat bersama untuk model Ollama ComputeHub"
 requires-python = ">=3.10"
+# Dependensi langsung. requirements.txt mengunci daftar ini beserta dependensi turunannya.
+dependencies = [
+    "fastapi==0.162.5",
+    "uvicorn==0.54.0",
+    "httpx==0.29.0",
+    "pypdf==7.4.2",
+    "python-docx==1.2.0",
+    "python-multipart==0.0.32",
+]
+
+[tool.vercel]
+entrypoint = "asgi:app"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

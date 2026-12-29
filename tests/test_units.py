@@ -370,6 +370,8 @@ class TestSettings:
                 "CHAT_RATE_PER_MINUTE": "5",
                 "EMBED_RATE_PER_MINUTE": "90",
                 "DOCUMENT_RATE_PER_10_MINUTES": "30",
+                "MAX_UPLOAD_MB": "4",
+                "STREAM_DEADLINE_SECONDS": "280",
             }
         )
 
@@ -379,6 +381,8 @@ class TestSettings:
         assert settings.chat_rate == RateRule(5, 60.0)
         assert settings.embed_rate == RateRule(90, 60.0)
         assert settings.document_rate == RateRule(30, 600.0)
+        assert settings.max_upload_bytes == 4 * 1024 * 1024
+        assert settings.stream_deadline_seconds == 280.0
 
     def test_reads_frame_ancestors_and_refuses_values_that_could_inject_a_directive(self) -> None:
         allowed = Settings.from_env({"COMPUTEHUB_API_KEY": "k", "FRAME_ANCESTORS": "https://huggingface.co"})

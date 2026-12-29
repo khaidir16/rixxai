@@ -50,22 +50,34 @@ Buka `http://localhost:8000`.
 
 ## Deploy
 
-Aplikasi yang berjalan sekarang ada di <https://khaidir16.github.io/rixxai/>. Halaman itu meneruskan pengunjung ke server di devbox lab lewat tunnel.
+Aplikasi berjalan di <https://rixxai.vercel.app>. Tautan <https://khaidir16.github.io/rixxai/> meneruskan ke alamat itu.
 
-### Devbox dengan tunnel srv.us (dipakai sekarang)
+### Vercel (dipakai sekarang)
+
+Vercel menjalankan aplikasi FastAPI ini sebagai satu fungsi di paket Hobby yang gratis. `asgi.py` adalah titik masuknya, dan `[tool.vercel]` di `pyproject.toml` menunjuk ke sana.
+
+```bash
+python scripts/deploy_vercel.py
+```
+
+Skrip itu memakai API Vercel, jadi tidak butuh Vercel CLI atau Node. Skrip membaca token dari `~/.config/rixxai/vercel-token` dan kunci ComputeHub dari `.env`, membuat proyek bila belum ada, mengisi variabel lingkungan, mengunggah `app/`, `static/`, dan berkas pendukung, lalu menunggu sampai deployment siap. Berkas `.env` tidak ikut diunggah.
+
+Perbedaan dari server biasa:
+
+- **Unggahan dibatasi 4 MB**, karena Vercel menolak kiriman di atas 4,5 MB.
+- **Satu permintaan paling lama 300 detik**, jadi batas waktu jawaban diatur 280 detik.
+- **Antrean dua slot berlaku per salinan fungsi.** Vercel bisa menjalankan lebih dari satu salinan saat ramai. Permintaan yang melebihi dua slot ComputeHub dicoba ulang sampai sekitar 90 detik, dan pengguna melihat status "Server AI sedang penuh, menunggu giliran".
+- **`TRUSTED_PROXY_HOPS` bernilai 1.** Nilai itu sudah diperiksa lewat `/api/health`.
+
+### Devbox dengan tunnel srv.us (cadangan)
 
 ```bash
 bash scripts/serve-devbox.sh
 ```
 
-Skrip itu menyalakan server di `127.0.0.1:8790` dan membuka tunnel [srv.us](https://srv.us), lalu menyalakan ulang keduanya bila ada yang berhenti. srv.us gratis dan tanpa akun. Alamat publiknya diturunkan dari kunci SSH di `~/.config/rixxai/tunnel_ed25519`, jadi alamat itu tetap selama kunci yang sama dipakai, dan muncul di `.run/tunnel.log`.
+Skrip itu menyalakan server di `127.0.0.1:8790` dan membuka tunnel [srv.us](https://srv.us), lalu menyalakan ulang keduanya bila ada yang berhenti. srv.us gratis dan tanpa akun, dan alamat publiknya tetap karena diturunkan dari kunci SSH di `~/.config/rixxai/tunnel_ed25519`. Alamat itu muncul di `.run/tunnel.log`.
 
-Yang perlu diketahui dari cara ini:
-
-- Aplikasi mati bila devbox dimatikan atau dinyalakan ulang. Jalankan lagi skripnya setelah itu.
-- srv.us tidak meneruskan alamat IP pengunjung, sehingga semua pengunjung terhitung sebagai satu klien. Skrip menaikkan batas menjadi 60 pesan per menit dan 12 jawaban terbuka untuk semua pengunjung sekaligus. Satu orang yang mengirim sangat banyak pesan bisa menghabiskan jatah bersama itu.
-- Lalu lintas melewati server srv.us, yang mengakhiri sambungan HTTPS. Kunci API tetap hanya ada di devbox.
-- Jika alamat tunnel berubah, perbarui tautan di cabang `gh-pages`.
+Cara ini mati bila mesinnya mati. srv.us juga tidak meneruskan alamat IP pengunjung, sehingga semua pengunjung berbagi satu batas pemakaian, dan lalu lintasnya melewati server srv.us.
 
 ### Render
 
@@ -84,7 +96,7 @@ Hosting lain yang menerima Docker bisa memakai `Dockerfile` di repo ini dengan v
 
 Pembatas permintaan menghitung per alamat IP pengguna. Di balik reverse proxy, alamat itu dibaca dari header `X-Forwarded-For`, dan `TRUSTED_PROXY_HOPS` menyatakan jumlah proxy yang dipercaya.
 
-`render.yaml` mengisi nilai 2, karena Render menaruh Cloudflare dan proxy miliknya di depan aplikasi. Susunan itu bisa berubah, jadi periksa sekali setelah deploy:
+Vercel memakai nilai 1. `render.yaml` mengisi nilai 2, karena Render menaruh Cloudflare dan proxy miliknya di depan aplikasi. Susunan seperti itu bisa berubah, jadi periksa sekali setelah deploy ke hosting baru:
 
 1. Buka `https://alamat-anda/api/health` dari ponsel atau laptop.
 2. Bandingkan kolom `client` dengan alamat IP publik perangkat itu, misalnya dari <https://ifconfig.me>.
@@ -107,6 +119,8 @@ Jika proxy berjalan di mesin yang sama dengan aplikasi, misalnya tunnel atau ngi
 | `EMBED_RATE_PER_MINUTE` | `40` | Batas pencarian dokumen per menit untuk satu alamat IP |
 | `DOCUMENT_RATE_PER_10_MINUTES` | `6` | Batas unggahan per sepuluh menit untuk satu alamat IP |
 | `FRAME_ANCESTORS` | kosong | Situs yang boleh menampilkan aplikasi di dalam bingkai |
+| `MAX_UPLOAD_MB` | `10` | Ukuran dokumen terbesar yang diterima |
+| `STREAM_DEADLINE_SECONDS` | `360` | Lama terpanjang satu jawaban |
 | `MAX_TICKETS_PER_CLIENT` | `3` | Jawaban yang boleh terbuka sekaligus untuk satu alamat IP |
 | `APP_NAME` | `RixxAI` | Nama aplikasi |
 

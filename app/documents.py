@@ -75,7 +75,9 @@ def extract_text_isolated(filename: str, payload: bytes) -> tuple[str, bool]:
     if extension not in UPLOAD_EXTENSIONS:
         allowed = ", ".join(UPLOAD_EXTENSIONS)
         raise DocumentError(f"Jenis berkas tidak didukung. Unggah berkas {allowed}.")
-    environment = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(_PROJECT_ROOT)}
+    # The child sees the same import path as this process, and nothing else from its environment.
+    import_path = os.pathsep.join([str(_PROJECT_ROOT), *(entry for entry in sys.path if entry)])
+    environment = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": import_path}
     try:
         # The command is fixed, and `extension` is one of UPLOAD_EXTENSIONS.
         finished = subprocess.run(  # noqa: S603

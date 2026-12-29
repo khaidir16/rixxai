@@ -199,6 +199,10 @@ async def chat(
                     if event.kind == "usage":
                         usage = event.usage
                         continue
+                    if event.kind == "busy":
+                        # Position 0 means the wait is at the gateway, where no place number exists.
+                        yield _sse("queued", {"position": 0})
+                        continue
                     for chunk in _split(event, splitter):
                         yield chunk
             for kind, text in splitter.flush():

@@ -183,7 +183,10 @@ export function initMessages({ onRegenerate }) {
     item.root.dataset.state = writing ? 'streaming' : 'thinking';
     item.status.hidden = writing;
     if (view.phase === 'queued') {
-      item.statusText.textContent = `Menunggu giliran, antrean ke-${view.position}`;
+      item.statusText.textContent =
+        view.position > 0
+          ? `Menunggu giliran, antrean ke-${view.position}`
+          : 'Server AI sedang penuh, menunggu giliran';
     } else if (view.phase === 'loading') {
       item.statusText.textContent = `Menyiapkan ${modelLabel(item.root.dataset.model)}`;
     } else if (view.phase === 'reasoning') {

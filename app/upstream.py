@@ -19,8 +19,12 @@ from app.config import Settings
 
 logger = logging.getLogger(__name__)
 
-_BUSY_RETRIES = 4
+# The gateway answers 429 while its two slots are taken, which also happens when
+# another copy of this app or another program uses the same key. The delay grows
+# from 1.5 to 5 seconds, so twenty attempts wait about a minute and a half.
+_BUSY_RETRIES = 20
 _BUSY_DELAY_SECONDS = 1.5
+_BUSY_MAX_DELAY_SECONDS = 5.0
 _MODELS_TTL_SECONDS = 300.0
 
 
@@ -35,7 +39,8 @@ class UpstreamError(Exception):
 
 @dataclass(frozen=True)
 class ChatEvent:
-    kind: Literal["content", "reasoning", "usage"]
+    # "busy" reports that the gateway is full and the request will be sent again.
+    kind: Literal["content", "reasoning", "usage", "busy"]
     text: str = ""
     usage: dict[str, int] = field(default_factory=dict)
 
@@ -89,27 +94,31 @@ class ComputeHub:
             "stream_options": {"include_usage": True},
             "max_tokens": self._settings.max_answer_tokens,
         }
+        delay = _BUSY_DELAY_SECONDS
         for attempt in range(_BUSY_RETRIES):
             try:
                 async with self._client.stream("POST", "/v1/chat/completions", json=payload) as response:
                     if response.status_code == 429 and attempt < _BUSY_RETRIES - 1:
                         await response.aread()
-                        await asyncio.sleep(_BUSY_DELAY_SECONDS)
-                        continue
-                    if response.status_code >= 400:
+                    elif response.status_code >= 400:
                         body = await response.aread()
                         raise _error_for(response.status_code, body)
-                    async for line in response.aiter_lines():
-                        for event in _parse_stream_line(line):
-                            yield event
-                    return
+                    else:
+                        async for line in response.aiter_lines():
+                            for event in _parse_stream_line(line):
+                                yield event
+                        return
             except httpx.TimeoutException as error:
                 raise UpstreamError("Server AI tidak merespons. Coba lagi sebentar.", 504) from error
             except httpx.HTTPError as error:
                 logger.warning("Koneksi ke server AI gagal: %s", type(error).__name__)
                 raise UpstreamError("Koneksi ke server AI terputus. Coba lagi.") from error
+            yield ChatEvent("busy")
+            await asyncio.sleep(delay)
+            delay = min(delay * 1.5, _BUSY_MAX_DELAY_SECONDS)
 
     async def _post_with_retry(self, path: str, payload: dict[str, Any]) -> httpx.Response:
+        delay = _BUSY_DELAY_SECONDS
         for attempt in range(_BUSY_RETRIES):
             try:
                 response = await self._client.post(path, json=payload)
@@ -119,7 +128,8 @@ class ComputeHub:
                 logger.warning("Koneksi ke server AI gagal: %s", type(error).__name__)
                 raise UpstreamError("Koneksi ke server AI terputus. Coba lagi.") from error
             if response.status_code == 429 and attempt < _BUSY_RETRIES - 1:
-                await asyncio.sleep(_BUSY_DELAY_SECONDS)
+                await asyncio.sleep(delay)
+                delay = min(delay * 1.5, _BUSY_MAX_DELAY_SECONDS)
                 continue
             if response.status_code >= 400:
                 raise _error_for(response.status_code, response.content)

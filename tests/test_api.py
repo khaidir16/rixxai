@@ -139,7 +139,8 @@ class TestChat:
         gateway.chat_busy_times = 99
         exhausted = parse_sse(client.post("/api/chat", json=chat_payload()).text)
 
-        assert [name for name, _ in recovered] == ["start", "content", "content", "done"]
+        assert [name for name, _ in recovered] == ["start", "queued", "queued", "content", "content", "done"]
+        assert recovered[1] == ("queued", {"position": 0})
         assert exhausted[-1] == ("error", {"message": "Server AI sedang penuh. Coba lagi sebentar."})
 
     def test_reports_queue_position_then_gives_up_when_no_slot_frees(
