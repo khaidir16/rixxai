@@ -62,6 +62,8 @@ python scripts/deploy_vercel.py
 
 Skrip itu memakai API Vercel, jadi tidak butuh Vercel CLI atau Node. Skrip membaca token dari `~/.config/rixxai/vercel-token` dan kunci ComputeHub dari `.env`, membuat proyek bila belum ada, mengisi variabel lingkungan, mengunggah `app/`, `static/`, dan berkas pendukung, lalu menunggu sampai deployment siap. Berkas `.env` tidak ikut diunggah.
 
+Skrip deploy menempatkan fungsi di Singapura (`sin1`), wilayah Vercel yang dekat dengan pengguna dan ComputeHub. Tanpa pengaturan itu, Vercel memakai Washington. Halaman, skrip, dan gaya disimpan di cache Vercel sampai deploy berikutnya.
+
 Perbedaan dari server biasa:
 
 - **Unggahan dibatasi 4 MB**, karena Vercel menolak kiriman di atas 4,5 MB.

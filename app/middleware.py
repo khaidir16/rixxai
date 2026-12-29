@@ -70,9 +70,26 @@ class SecurityHeadersMiddleware:
                     headers["strict-transport-security"] = "max-age=31536000; includeSubDomains"
                 if "cache-control" not in headers:
                     headers["cache-control"] = _cache_policy(path)
+                if scope["method"] in ("GET", "HEAD") and message["status"] == 200:
+                    edge = _edge_cache_policy(path)
+                    if edge is not None:
+                        headers["vercel-cdn-cache-control"] = edge
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+def _edge_cache_policy(path: str) -> str | None:
+    """Return how long Vercel may keep a response at its edge, or None for never.
+
+    Only Vercel reads this header, and each deployment starts with an empty cache.
+    """
+    if path == "/api/config":
+        # The same for every visitor, and slow to build because it asks the gateway.
+        return "max-age=60, stale-while-revalidate=3600"
+    if path.startswith("/api/"):
+        return None
+    return "max-age=86400"
 
 
 def _cache_policy(path: str) -> str:

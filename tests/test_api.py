@@ -303,6 +303,16 @@ class TestHttpLayer:
 
         assert client.get("/api/health").headers["cache-control"] == "no-store"
 
+    def test_lets_the_edge_cache_shared_responses_only(self, client: TestClient) -> None:
+        header = "vercel-cdn-cache-control"
+
+        assert client.get("/").headers[header] == "max-age=86400"
+        assert client.get("/js/main.js").headers[header] == "max-age=86400"
+        assert client.get("/api/config").headers[header].startswith("max-age=60")
+        assert header not in client.get("/api/health").headers
+        assert header not in client.get("/js/tidak-ada.js").headers
+        assert header not in client.post("/api/chat", json=chat_payload()).headers
+
     def test_lets_one_named_site_frame_the_app_when_configured(
         self, make_client: Callable[..., TestClient]
     ) -> None:

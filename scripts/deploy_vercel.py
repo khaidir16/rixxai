@@ -27,6 +27,8 @@ SHIPPED_DIRS = ("app", "static")
 SHIPPED_FILES = ("asgi.py", "requirements.txt", "pyproject.toml")
 # Vercel rejects request bodies above 4.5 MB and ends a request after 300 seconds.
 SETTINGS = {"TRUSTED_PROXY_HOPS": "1", "MAX_UPLOAD_MB": "4", "STREAM_DEADLINE_SECONDS": "280"}
+# Singapore is close to the users and to ComputeHub. New projects default to Washington.
+REGION = "sin1"
 WAIT_SECONDS = 900
 
 
@@ -101,6 +103,8 @@ def main() -> None:
     elif status >= 400:
         sys.exit(f"membaca proyek gagal: HTTP {status} {project}")
     project_id = project["id"]
+    region = {"resourceConfig": {"functionDefaultRegions": [REGION]}}
+    must(call("PATCH", f"/v9/projects/{project_id}?{query}", region), "mengatur wilayah")
 
     variables = [
         {
